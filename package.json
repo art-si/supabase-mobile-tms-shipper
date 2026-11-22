@@ -12,6 +12,6 @@
     "audit:h5": "node scripts/smoke-h5.mjs"
   },
   "dependencies": {
-    "supabase-mobile-pro": "https://gitee.com/art-si/supabase-mobile-pro/repository/archive/39019c629a74c41466c4a9edc48726b3a9682c54.tar.gz"
+    "supabase-mobile-pro": "https://gitee.com/art-si/supabase-mobile-pro/repository/archive/14e4b326cd39e61ea73ad3319ea7962cfbc0f565.tar.gz"
   }
 }
