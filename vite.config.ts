@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv } from 'vite'
-import uniPlugin from '@dcloudio/vite-plugin-uni'
-import { applicationRoot, loadMobilePro } from './scripts/mobile-pro.mjs'
+import { loadMobilePro } from 'supabase-mobile-pro/scripts/consumer.mjs'
+
+const applicationRoot = import.meta.dirname
 
 function assertPublicKey(key: string) {
   if (!key || key.startsWith('sb_publishable_')) return
@@ -16,6 +17,6 @@ function assertPublicKey(key: string) {
 export default defineConfig(async ({ mode }) => {
   const { VITE_SUPABASE_KEY = '' } = loadEnv(mode, applicationRoot, 'VITE_')
   assertPublicKey(VITE_SUPABASE_KEY.trim())
-  const { createMobileViteConfig } = await loadMobilePro()
-  return createMobileViteConfig(applicationRoot, uniPlugin)
+  const { createMobileViteConfig } = await loadMobilePro(import.meta.dirname)
+  return createMobileViteConfig(import.meta.dirname)
 })

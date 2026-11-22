@@ -1,6 +1,6 @@
 # TMS Shipper
 
-The app uses the shared design system in supabase-mobile-pro. Build it from the main repository’s modules directory, or use MOBILE_PRO_ROOT to locate the matching main repository checkout.
+The app uses the shared design system in `supabase-mobile-pro`. For a standalone checkout, run `pnpm install` to download the pinned Gitee archive. A checkout under the main repository's `modules/` directory uses the local shared sources. Set `MOBILE_PRO_ROOT` to point to a local platform checkout for joint development.
 
 The mobile shipper workspace for Art Supabase TMS. Customers submit shipment requests, track their source transport orders and individual dispatch batches, and view delivery receipts. The TMS web app continues to handle load planning and dispatch.
 
