@@ -2,6 +2,7 @@
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { computed, nextTick, reactive, ref } from 'vue'
 import { onBackPress, onLoad, onShow } from '@dcloudio/uni-app'
+import { usePullDownRefresh } from '@mobile-core/pull-down-refresh'
 import type { SavedItem, SavedItemKind, ShipmentContact } from '@/api/types'
 import { userMessage } from '@/api/supabase'
 import { usePageTheme } from '@/composables/usePageTheme'
@@ -69,8 +70,9 @@ watchMobilePageQuery('/pages/mine/saved', (query) => {
 })
 onShow(refresh)
 function refresh() {
-  if (auth.guard() && !auth.staff) void load()
+  if (auth.guard() && !auth.staff) return load()
 }
+usePullDownRefresh(refresh, () => !editing.value && !saving.value && !discardOpen.value && !deleteOpen.value && !busy.value)
 function start(item?: SavedItem) {
   if (saving.value) return
   id.value = item?.id || ''

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
-import { onPullDownRefresh, onShow } from '@dcloudio/uni-app'
+import { onShow } from '@dcloudio/uni-app'
+import { usePullDownRefresh } from '@mobile-core/pull-down-refresh'
 import { fetchStaffMessages, readStaffMessage, type StaffMessage } from '@/api/staff'
 import { userMessage } from '@/api/supabase'
 import type { OrderUpdate } from '@/api/types'
@@ -91,7 +92,7 @@ onShow(() => {
   if (shownRevision !== shipmentRevision.value) void refresh()
   else auth.guard()
 })
-onPullDownRefresh(async () => { await refresh(); uni.stopPullDownRefresh() })
+usePullDownRefresh(refresh, () => !selected.value && !busy.value && !marking.value.size)
 
 function choose(item: Message) {
   if (marking.value.has(messageKey(item))) return

@@ -10,9 +10,9 @@
     { "path": "pages/order/create" },
     { "path": "pages/order/detail", "style": { "enablePullDownRefresh": true } },
     { "path": "pages/message/index", "style": { "enablePullDownRefresh": true } },
-    { "path": "pages/mine/saved" },
-    { "path": "pages/mine/statements" },
-    { "path": "pages/mine/driver-settlement" },
+    { "path": "pages/mine/saved", "style": { "enablePullDownRefresh": true } },
+    { "path": "pages/mine/statements", "style": { "enablePullDownRefresh": true } },
+    { "path": "pages/mine/driver-settlement", "style": { "enablePullDownRefresh": true } },
     { "path": "pages/workspace/index" },
     { "path": "pages/mine/index" },
     { "path": "pages/settings/index" }

@@ -2,6 +2,7 @@
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { onHide, onLoad, onShow } from '@dcloudio/uni-app'
+import { usePullDownRefresh } from '@mobile-core/pull-down-refresh'
 import { usePageTheme } from '@/composables/usePageTheme'
 import { usePageResource, useShipper } from '@/composables/useShipper'
 import { userMessage } from '@/api/supabase'
@@ -67,9 +68,10 @@ watchMobilePageQuery('/pages/mine/statements', (query) => {
 })
 function refresh() {
   if (!auth.guard() || auth.staff) return
-  void (statementId.value ? loadDetails() : refreshList())
+  return statementId.value ? loadDetails() : refreshList()
 }
 onShow(refresh)
+usePullDownRefresh(refresh, () => !listBusy.value && !moreBusy.value)
 
 function isBeforeInList(left: CustomerStatementCursor, right: CustomerStatementCursor) {
   if (left.periodEnd === right.periodEnd) return left.id > right.id

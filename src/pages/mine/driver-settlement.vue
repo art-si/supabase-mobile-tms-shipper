@@ -2,6 +2,7 @@
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
+import { usePullDownRefresh } from '@mobile-core/pull-down-refresh'
 import { fetchDriverLedger, fetchReconciliationDrivers, STAFF_PAGE_SIZE, type DriverLedgerKind, type ReconciliationDriver } from '@/api/staff'
 import { usePageResource } from '@/composables/useShipper'
 import { usePageTheme } from '@/composables/usePageTheme'
@@ -63,6 +64,7 @@ const currentPage = computed(() => Math.floor(activeOffset.value / STAFF_PAGE_SI
 const pageCount = computed(() => Math.ceil((activeResource.value.data.value?.total ?? 0) / STAFF_PAGE_SIZE))
 
 onShow(() => { if (auth.guard() && !driver.value) void drivers.load() })
+usePullDownRefresh(() => auth.guard() ? activeResource.value.load() : undefined, () => !activeResource.value.busy.value)
 
 function search() {
   const next = searchDraft.value.trim()

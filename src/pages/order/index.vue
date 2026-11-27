@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { computed, ref, watch } from 'vue'
-import { onLoad, onPullDownRefresh, onShow, onUnload } from '@dcloudio/uni-app'
+import { onLoad, onShow, onUnload } from '@dcloudio/uni-app'
+import { usePullDownRefresh } from '@mobile-core/pull-down-refresh'
 import type { OrderCursor, OrderFilter, OrderSummary } from '@/api/types'
 import { userMessage } from '@/api/supabase'
 import { usePageTheme } from '@/composables/usePageTheme'
@@ -51,7 +52,7 @@ onShow(() => {
   else auth.guard()
 })
 onUnload(requests.invalidate)
-onPullDownRefresh(async () => { await refresh(); uni.stopPullDownRefresh() })
+usePullDownRefresh(refresh, () => !busy.value && !moreBusy.value)
 watch(shipmentOwner, () => {
   requests.invalidate()
   busy.value = false
