@@ -2,7 +2,7 @@
 
 亿企工场 TMS 的货主移动端。货主提交发货委托，按原始运输单跟踪发运、到达、分批签收和回单。服务商在 Art Supabase TMS 中继续配载、派车和归档。
 
-项目使用 Uni-app、Vue 3、TypeScript、Pinia 和 Wot Design Uni，从主仓复用以司机端为基准的样式与主题组件，支持 H5 和微信小程序。项目技能位于 `.agents/skills`，上游来源和版本记录在 `skills-lock.json`。
+项目使用 Uni-app、Vue 3、TypeScript、Pinia 和 Wot Design Uni，从主仓复用以司机端为基准的样式与主题组件，支持 H5 和微信小程序。项目技能位于 `.agents/skills`，上游来源和版本记录在 `node_modules/supabase-mobile-pro/skills-lock.json`。
 
 ## 功能
 

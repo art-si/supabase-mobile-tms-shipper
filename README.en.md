@@ -4,7 +4,7 @@ The app uses the shared design system in `supabase-mobile-pro`. For a standalone
 
 The mobile shipper workspace for Art Supabase TMS. Customers submit shipment requests, track their source transport orders and individual dispatch batches, and view delivery receipts. The TMS web app continues to handle load planning and dispatch.
 
-The app uses Uni-app, Vue 3, TypeScript, Pinia, Wot Design Uni, and the shared driver-based themes. It builds for H5 and WeChat Mini Programs. Repository skills live in `.agents/skills`; `skills-lock.json` records their upstream sources and versions.
+The app uses Uni-app, Vue 3, TypeScript, Pinia, Wot Design Uni, and the shared driver-based themes. It builds for H5 and WeChat Mini Programs. Repository skills live in `.agents/skills`; `node_modules/supabase-mobile-pro/skills-lock.json` records their upstream sources and versions.
 
 ```powershell
 pnpm install --frozen-lockfile
