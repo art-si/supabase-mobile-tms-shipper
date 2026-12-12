@@ -9,6 +9,7 @@ const URL = (
 ).replace(/\/+$/, '')
 const KEY = import.meta.env.VITE_SUPABASE_KEY?.trim() || ''
 
+export { URL as SUPABASE_URL, KEY as SUPABASE_KEY }
 export const hasSupabaseConfig = Boolean(URL && KEY)
 export const demoEnabled = import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO === 'true'
 

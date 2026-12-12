@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useBusinessAppearance } from '@mobile-core/business-appearance'
+import { SUPABASE_URL, SUPABASE_KEY } from '@/api/supabase'
 import { onLaunch } from '@dcloudio/uni-app'
 import { useAuthStore } from '@/stores/auth'
 // #ifdef H5
@@ -12,9 +14,13 @@ onLaunch(() => {
   registerAndroidBackHandler(NativeApp)
   // #endif
 })
+
+const appearanceAuth = useAuthStore()
+useBusinessAppearance(() => appearanceAuth.session, SUPABASE_URL, SUPABASE_KEY)
 </script>
 
 <style lang="scss">
+@use '@mobile-core/styles/business-appearance.scss' as appearance;
 @use '@mobile-core/styles/global.scss' as mobile;
 @use '@mobile-core/styles/workspace.scss';
 @use '@mobile-core/styles/grouped-list.scss' as grouped-list;
@@ -39,4 +45,6 @@ body {
   background: var(--tms-bg);
 }
 /* #endif */
+
+@include appearance.apply('tms');
 </style>

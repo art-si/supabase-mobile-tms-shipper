@@ -15,7 +15,7 @@ onShow(() => { auth.guard() })
   <MobileWorkspace :container-class="['page shipper-page', themeName]">
     <MobileTopBar capsule="always" title="界面设置" :eyebrow="auth.demo ? '演示模式' : undefined" show-back />
     <view class="shipper-content" role="main">
-      <MobileAppearanceSettings :model-value="theme.preset" :persist-preset="theme.selectPreset" />
+      <MobileAppearanceSettings show-mode :model-value="theme.preset" :persist-preset="theme.selectPreset" />
     </view>
   </MobileWorkspace>
 </template>
