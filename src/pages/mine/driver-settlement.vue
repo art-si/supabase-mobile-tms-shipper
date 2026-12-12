@@ -162,7 +162,7 @@ function paginate(step: -1 | 1) {
         </view>
         <MobileSegmented
           v-if="categoryOptions.length"
-          :model-value="category" :options="categoryOptions" label="费用类型"
+          :model-value="category" :options="categoryOptions" label="费用类型" :single-row="categoryOptions.length <= 3"
           :disabled="ledger.busy.value" @update:model-value="loadCategory"
         />
         <text v-else class="shipper-copy">账号暂无费用查看权限。</text>

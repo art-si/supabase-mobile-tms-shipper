@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import parcelRoute from './parcel-route.svg?raw'
+import MobileAuthMark from '@mobile-core/components/MobileAuthMark.vue'
 import MobileLogin from '@mobile-core/components/MobileLogin.vue'
 import { parseLoginAccount } from '@mobile-core/account'
 import { isWechatPhoneLoginEnabled, wechatPhoneLoginError } from '@mobile-core/wechat-phone-login'
@@ -12,6 +13,7 @@ import { demoEnabled, hasSupabaseConfig, userMessage } from '@/api/supabase'
 
 const auth = useAuthStore()
 const { theme, themeName } = usePageTheme()
+const mark = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/') + 'static/favicon.svg'
 const backdrop = computed(() => 'data:image/svg+xml;charset=utf-8,' +
   encodeURIComponent(parcelRoute.replaceAll('currentColor', theme.mapColor)))
 const brand = {
@@ -53,7 +55,7 @@ function startDemo() {
 </script>
 
 <template>
-  <MobileWorkspace :container-class="['page shipper-page mobile-workbench-auth', themeName]" protect-weixin-capsule>
+  <MobileWorkspace :container-class="['page shipper-page mobile-page mobile-workbench-auth', themeName]" protect-weixin-capsule>
     <MobileLogin
       :theme-name="'tms-' + theme.preset"
       presentation="workbench"
@@ -70,6 +72,10 @@ function startDemo() {
       :demo="demoEnabled ? startDemo : undefined"
       :notice="hasSupabaseConfig ? undefined : '当前未连接货主服务，请联系管理员。'"
       @success="goHome"
-    />
+    >
+      <template #logo>
+        <MobileAuthMark :fallback="mark" />
+      </template>
+    </MobileLogin>
   </MobileWorkspace>
 </template>

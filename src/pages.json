@@ -22,7 +22,7 @@
     "navigationBarTitleText": "TMS 货主端",
     "navigationBarTextStyle": "black",
     // #ifdef H5
-    "rpxCalcMaxDeviceWidth": 430,
+    "rpxCalcMaxDeviceWidth": 480,
     "rpxCalcBaseDeviceWidth": 375,
     // #endif
     "backgroundColor": "#f2f2f7"

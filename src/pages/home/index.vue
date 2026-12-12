@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { onPullDownRefresh, onShow } from '@dcloudio/uni-app'
 import { usePageTheme } from '@/composables/usePageTheme'
 import { usePageResource, useShipper } from '@/composables/useShipper'
@@ -9,6 +9,7 @@ import { openWorkspace } from '@/utils/workspace'
 import type { OrderGroup } from '@/api/types'
 import TmsBottomNav from '@/components/business/TmsBottomNav.vue'
 import TmsAction from '@mobile-core/components/MobileAction.vue'
+import MobileBottomSheet from '@mobile-core/components/MobileBottomSheet.vue'
 import MobileTopBar from '@mobile-core/components/MobileTopBar.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import MobileInlineLabel from '@mobile-core/components/MobileInlineLabel.vue'
@@ -20,7 +21,8 @@ import TmsPageSkeleton from '@mobile-core/components/TmsPageSkeleton.vue'
 
 const { themeName } = usePageTheme()
 const { auth, dashboard, demo } = useShipper()
-const { data, error, load } = usePageResource(async () => {
+const actionsOpen = ref(false)
+const { data, busy, error, load } = usePageResource(async () => {
   if (!auth.staff) return dashboard()
   await auth.loadStaffAccess()
   return null
@@ -41,7 +43,14 @@ function selectMetric(index: number) {
 }
 
 function refresh() { return auth.guard() ? load() : Promise.resolve() }
-function settings() { uni.navigateTo({ url: '/pages/settings/index' }) }
+function refreshFromMenu() {
+  actionsOpen.value = false
+  void refresh()
+}
+function settings() {
+  actionsOpen.value = false
+  uni.navigateTo({ url: '/pages/settings/index' })
+}
 onShow(refresh)
 onPullDownRefresh(async () => { await refresh(); uni.stopPullDownRefresh() })
 </script>
@@ -53,7 +62,7 @@ onPullDownRefresh(async () => { await refresh(); uni.stopPullDownRefresh() })
       :title="auth.staff ? '物流工作台' : '发货工作台'"
       :eyebrow="demo ? '演示模式' : undefined"
       :subtitle="data?.profile.customerName"
-      show-menu menu-icon="settings" menu-label="外观设置" @menu="settings"
+      show-menu menu-label="工作台操作" @menu="actionsOpen = true"
     />
 
     <view class="shipper-content shipper-content--tabbed home-content" role="main">
@@ -102,6 +111,16 @@ onPullDownRefresh(async () => { await refresh(); uni.stopPullDownRefresh() })
     </view>
 
     <TmsBottomNav active="home" />
+    <MobileBottomSheet v-model="actionsOpen" title="工作台操作" close-label="关闭工作台操作" compact-title>
+      <view class="mobile-action-menu">
+        <TmsAction class="mobile-action-menu__row" :disabled="busy" @click="refreshFromMenu">
+          <MobileInlineLabel icon="refresh" label="刷新工作台" icon-size="20px" />
+        </TmsAction>
+        <TmsAction class="mobile-action-menu__row" @click="settings">
+          <MobileInlineLabel icon="settings" label="外观设置" icon-size="20px" />
+        </TmsAction>
+      </view>
+    </MobileBottomSheet>
   </MobileWorkspace>
 </template>
 
