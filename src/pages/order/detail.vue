@@ -114,8 +114,8 @@ function copyNumber(number: string) {
             </text>
           </view>
           <view v-for="{ batch, images, events } in batches" :key="batch.id" class="card shipper-card detail-batch">
-            <view class="shipper-heading">
-              <text class="detail-batch__number" translate="no">{{ batch.waybillNo }}</text>
+            <view class="mobile-card-identity">
+              <text class="detail-batch__number mobile-card-identity__main" translate="no">{{ batch.waybillNo }}</text>
               <TmsStatusTag :status="batch.status" batch />
             </view>
             <text class="shipper-copy">本单发运 {{ batch.quantity }} {{ order.cargoUnit || '' }}</text>
@@ -183,47 +183,47 @@ function copyNumber(number: string) {
 
 <style scoped lang="scss">
 .detail-success {
-  --mobile-inline-pair-gap: 8px;
+  --mobile-inline-pair-gap: var(--mobile-space-2);
   display: flex;
   padding: 12px 14px;
   color: var(--mobile-workspace-ink);
   background: var(--tms-green-soft);
-  border-radius: 14px;
-  font-size: max(26rpx, 13px);
+  border-radius: var(--mobile-control-radius);
+  font-size: var(--mobile-type-label);
 }
 .detail-success__copy { display: grid; min-width: 0; gap: 2px; overflow-wrap: anywhere; }
-.detail-success__number { font-weight: 700; }
+.detail-success__number { font-weight: var(--mobile-font-bold); }
 .detail-label {
   color: var(--mobile-workspace-muted);
-  font-size: max(23rpx, 12px);
-  font-weight: 650;
+  font-size: var(--mobile-type-caption);
+  font-weight: var(--mobile-font-semibold);
 }
-.detail-overview { gap: 12px; }
+.detail-overview { gap: var(--mobile-space-3); }
 .detail-overview__meta {
   padding-top: 8px;
   border-top: 1px solid var(--mobile-workspace-line);
 }
-.detail-overview__meta .shipper-inline { flex: none; min-width: 44px; }
+.detail-overview__meta .shipper-inline { flex: none; min-width: var(--mobile-touch-min); }
 .detail-overview__numbers { display: grid; min-width: 0; gap: 2px; }
 .detail-number {
   color: var(--mobile-workspace-ink);
-  font-size: max(26rpx, 14px);
-  font-weight: 680;
+  font-size: var(--mobile-type-name);
+  font-weight: var(--mobile-font-bold);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.detail-route { --mobile-route-size: max(1.25rem, clamp(20px, 5vw, 24px)); }
+.detail-route { --mobile-route-size: var(--mobile-type-title); }
 .detail-time { font-variant-numeric: tabular-nums; }
 .detail-section-heading { margin-inline: 2px; }
 .detail-no-batch {
   --mobile-inline-pair-gap: 10px;
   line-height: var(--mobile-inline-pair-leading);
 }
-.detail-batch { display: grid; gap: 9px; }
+.detail-batch { display: grid; gap: var(--mobile-space-2); }
 .detail-batch__number {
   color: var(--mobile-workspace-ink);
-  font-size: max(27rpx, 14px);
-  font-weight: 700;
+  font-size: var(--mobile-type-name);
+  font-weight: var(--mobile-font-bold);
   overflow-wrap: anywhere;
 }
 .detail-events {
@@ -243,7 +243,7 @@ function copyNumber(number: string) {
   padding: var(--detail-event-block-padding) 0 var(--detail-event-block-padding) 15px;
   border-inline-start: 1px solid var(--mobile-workspace-line);
   color: var(--mobile-workspace-muted);
-  font-size: max(24rpx, 13px);
+  font-size: var(--mobile-type-label);
   line-height: var(--detail-event-line-height);
 }
 .detail-event::before {
@@ -256,36 +256,36 @@ function copyNumber(number: string) {
   background: var(--mobile-workspace-accent);
   content: '';
 }
-.detail-event__label { color: var(--mobile-workspace-ink); font-weight: 650; }
-.detail-receipt { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--mobile-workspace-line); }
+.detail-event__label { color: var(--mobile-workspace-ink); font-weight: var(--mobile-font-semibold); }
+.detail-receipt { display: grid; gap: var(--mobile-space-2); padding-top: 12px; border-top: 1px solid var(--mobile-workspace-line); }
 .detail-receipt__title {
   color: var(--mobile-workspace-accent);
-  font-weight: 700;
-  font-size: max(27rpx, 14px);
+  font-weight: var(--mobile-font-bold);
+  font-size: var(--mobile-type-name);
 }
 .detail-receipt__caption {
   display: block;
   padding: 6px 4px;
   color: var(--mobile-workspace-muted);
-  font-size: max(22rpx, 12px);
-  font-weight: 650;
+  font-size: var(--mobile-type-caption);
+  font-weight: var(--mobile-font-semibold);
   text-align: center;
 }
 .detail-group { display: grid; padding-block: 0; }
-.detail-contact { display: flex; gap: 12px; align-items: flex-start; }
+.detail-contact { display: flex; gap: var(--mobile-space-3); align-items: flex-start; }
 .detail-contact, .detail-cargo { padding-block: 14px; }
 .detail-contact + .detail-contact, .detail-cargo + .detail-cargo { border-top: 1px solid var(--mobile-workspace-line); }
 .detail-contact__mark {
   flex: none;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
+  width: var(--mobile-space-8);
+  height: var(--mobile-space-8);
+  border-radius: var(--mobile-space-2);
   background: var(--tms-primary-soft);
   color: var(--tms-primary);
-  font-weight: 750;
-  font-size: max(23rpx, 12px);
+  font-weight: var(--mobile-font-bold);
+  font-size: var(--mobile-type-caption);
 }
 .detail-contact__mark--receiver { color: var(--tms-green-strong); background: var(--tms-green-soft); }
 .detail-contact__body,.detail-cargo { display: grid; min-width: 0; gap: 3px; }

@@ -275,7 +275,7 @@ function restoreDeleteFocus() {
                 </view>
                 <MobileIcon class="mobile-row__chevron" name="chevron" size="13px" />
               </MobileAction>
-              <MobileAction class="saved-delete" :disabled="saving" :aria-label="`删除 ${item.title}`" @click="requestDelete(item)">删除</MobileAction>
+              <MobileAction class="saved-delete" tone="danger" :disabled="saving" :aria-label="`删除 ${item.title}`" @click="requestDelete(item)">删除</MobileAction>
               <view v-if="deleteError?.id === item.id" class="saved-delete-error">
                 <text class="shipper-error saved-delete-error__message" role="alert">{{ deleteError.message }}</text>
                 <MobileAction
@@ -308,8 +308,8 @@ function restoreDeleteFocus() {
 <style scoped lang="scss">
 .mobile-row.saved-add {
   color: var(--mobile-workspace-accent);
-  font-size: 15px;
-  font-weight: 650;
+  font-size: var(--mobile-type-action);
+  font-weight: var(--mobile-font-semibold);
 }
 .mobile-row.saved-item {
   display: grid;
@@ -328,12 +328,12 @@ function restoreDeleteFocus() {
 }
 .saved-delete {
   display: grid;
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--mobile-touch-min);
+  min-height: var(--mobile-touch-min);
   place-items: center;
-  border-radius: 8px;
+  border-radius: var(--mobile-space-2);
   color: var(--tms-red-strong);
-  font-size: 13px;
+  font-size: var(--mobile-type-label);
 }
 .saved-delete-error {
   display: flex;
@@ -342,7 +342,7 @@ function restoreDeleteFocus() {
   align-items: center;
   gap: 4px 12px;
   padding: 2px 8px 2px 10px;
-  border-radius: 10px;
+  border-radius: var(--mobile-control-radius);
   background: var(--tms-red-soft);
 }
 .saved-delete-error__message { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; }

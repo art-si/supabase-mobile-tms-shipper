@@ -22,6 +22,7 @@ useBusinessAppearance(() => appearanceAuth.session, SUPABASE_URL, SUPABASE_KEY)
 <style lang="scss">
 @use '@mobile-core/styles/business-appearance.scss' as appearance;
 @use '@mobile-core/styles/global.scss' as mobile;
+@use '@mobile-core/styles/actions.scss' as actions;
 @use '@mobile-core/styles/workspace.scss';
 @use '@mobile-core/styles/grouped-list.scss' as grouped-list;
 
@@ -46,5 +47,11 @@ body {
 }
 /* #endif */
 
-@include appearance.apply('tms');
+@include appearance.apply('tms', '.shipper-page');
+
+// Disabled text actions must not pick up uni-button's opaque light background.
+@include actions.disabled-state('.shipper-page .mobile-action.shipper-inline') {
+  color: var(--mobile-workbench-disabled-ink);
+  background-color: transparent;
+}
 </style>

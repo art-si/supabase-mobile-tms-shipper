@@ -24,7 +24,7 @@ import { watchMobilePageQuery } from '@mobile-core/watchMobilePageQuery'
 import { createLatestRequest } from '@mobile-core/latest-request'
 
 const { themeName } = usePageTheme()
-const { auth, demo, list, shipmentOwner, shipmentRevision } = useShipper()
+const { auth, demo, list, showShipment, shipmentOwner, shipmentRevision } = useShipper()
 const filter = ref<OrderFilter>('all')
 const search = ref('')
 const keyword = ref('')
@@ -120,7 +120,7 @@ async function loadMore() {
 </script>
 
 <template>
-  <MobileWorkspace :container-class="['page shipper-page', themeName]">
+  <MobileWorkspace :container-class="['page shipper-page mobile-page', themeName]">
     <MobileTopBar capsule="always" title="运单" :eyebrow="demo ? '演示模式' : undefined" />
     <view class="shipper-content shipper-content--tabbed" role="main">
       <template v-if="!auth.staff">
@@ -147,10 +147,10 @@ async function loadMore() {
         <MobileEmptyState
           v-else class="shipper-card" icon="waybill"
           :title="keyword || filter !== 'all' ? '没有符合条件的订单' : '暂无订单'"
-          :description="keyword || filter !== 'all' ? '可更换关键词或切换状态查看。' : '提交发货委托后，可在这里查单。'"
+          :description="keyword || filter !== 'all' ? '可更换关键词或切换状态查看。' : showShipment ? '提交发货委托后，可在这里查单。' : undefined"
         >
           <MobileAction
-            v-if="!keyword && filter === 'all'" class="tms-primary-action" @click="openShipmentForm"
+            v-if="showShipment && !keyword && filter === 'all'" class="tms-primary-action" @click="openShipmentForm"
           >我要发货</MobileAction>
         </MobileEmptyState>
       </template>
@@ -171,12 +171,12 @@ async function loadMore() {
 
 <style scoped lang="scss">
 .order-list-heading { margin-inline: 2px; }
-.dispatch-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 8px; }
+.dispatch-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: var(--mobile-space-2); }
 .mobile-action.dispatch-action {
   --mobile-inline-pair-gap: 4px;
-  padding-inline: 4px;
+  padding-inline: var(--mobile-space-1);
   border: 1px solid var(--mobile-workspace-line);
-  border-radius: 12px;
+  border-radius: var(--mobile-control-radius);
   background: var(--mobile-workspace-surface);
   white-space: normal;
 }

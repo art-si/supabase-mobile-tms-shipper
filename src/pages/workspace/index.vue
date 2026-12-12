@@ -177,13 +177,13 @@ async function launchExternal(event: MouseEvent) {
 </template>
 
 <style scoped lang="scss">
-.workspace-card { gap: 14px; }
+.workspace-card { gap: var(--mobile-space-4); }
 .workspace-entry { padding: 0; }
-.workspace-entry__icon { width: 44px; height: 44px; flex-basis: 44px; }
+.workspace-entry__icon { width: var(--mobile-touch-min); height: var(--mobile-touch-min); flex-basis: var(--mobile-touch-min); }
 .workspace-link { text-decoration: none; }
 .workspace-link:focus-visible { outline: 2px solid var(--mobile-workspace-focus); outline-offset: 2px; }
 .workspace-link:active { opacity: .82; }
-.workspace-instructions { display: grid; gap: 5px; padding-inline: 2px; }
+.workspace-instructions { display: grid; gap: var(--mobile-space-1); padding-inline: 2px; }
 
 @media (hover: hover) {
   .workspace-link:hover { filter: brightness(.93); }

@@ -15,6 +15,20 @@ const lastShipment = shallowRef<{ owner: string; receipt: OrderCreated }>()
 export function useShipper() {
   const auth = useAuthStore()
   const shipmentOwner = computed(() => auth.demo ? 'demo' : auth.session?.user?.id)
+  async function profile() {
+    if (auth.demo) return demoApi.profile()
+    const owner = shipmentOwner.value
+    const result = await auth.authenticated(fetchShipperProfile)
+    if (owner && owner === shipmentOwner.value) auth.shipmentEntry = result.canCreate === true
+    return result
+  }
+  async function dashboard() {
+    if (auth.demo) return demoApi.dashboard()
+    const owner = shipmentOwner.value
+    const result = await auth.authenticated(fetchDashboard)
+    if (owner && owner === shipmentOwner.value) auth.shipmentEntry = result.profile.canCreate === true
+    return result
+  }
   return {
     auth,
     demo: computed(() => auth.demo),
@@ -24,8 +38,9 @@ export function useShipper() {
       const recent = lastShipment.value
       return recent?.receipt.id === id && recent.owner === shipmentOwner.value ? recent.receipt : undefined
     },
-    profile: () => auth.demo ? demoApi.profile() : auth.authenticated(fetchShipperProfile),
-    dashboard: () => auth.demo ? demoApi.dashboard() : auth.authenticated(fetchDashboard),
+    profile,
+    dashboard,
+    showShipment: computed(() => auth.staff ? auth.permits('open') : auth.demo || auth.shipmentEntry === true),
     list: (query: OrderQuery) => auth.demo ? demoApi.list(query) : auth.authenticated((token) => fetchOrders(token, query)),
     detail: (id: string) => auth.demo ? demoApi.detail(id) : auth.authenticated((token) => fetchOrder(token, id)),
     stations: () => auth.demo ? demoApi.stations() : auth.authenticated(fetchStations),
@@ -43,7 +58,7 @@ export function useShipper() {
     statement: (id: string) => auth.demo ? demoApi.statement(id) : auth.authenticated((token) => fetchStatement(token, id)),
     create: async (requestId: string, draft: ShipmentDraft) => {
       const owner = shipmentOwner.value
-      if (!auth.demo && !(await auth.authenticated(fetchShipperProfile)).canCreate) {
+      if (!auth.demo && !(await profile()).canCreate) {
         throw new ApiError(403, 'SHIPPER_READ_ONLY')
       }
       const result = auth.demo

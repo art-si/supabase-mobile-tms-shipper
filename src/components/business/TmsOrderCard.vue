@@ -20,7 +20,7 @@ defineProps<{ order: OrderSummary }>()
     </view>
     <view class="shipper-heading order-card__route">
       <MobileRoute :origin="order.origin || '发货地待确认'" :destination="order.destination || '收货地待确认'" />
-      <MobileIcon class="order-card__chevron" name="chevron" size="24rpx" aria-hidden="true" />
+      <MobileIcon class="order-card__chevron" name="chevron" size="14px" aria-hidden="true" />
     </view>
     <MobileRouteMeta class="order-card__foot">
       <text class="order-card__cargo-name">{{ order.cargoName || '货物' }}</text>
@@ -33,10 +33,10 @@ defineProps<{ order: OrderSummary }>()
 <style scoped lang="scss">
 .order-card {
   display: grid;
-  gap: 10px;
+  gap: var(--mobile-space-2);
   width: 100%;
   min-width: 0;
-  padding: 13px var(--mobile-workspace-card-padding);
+  padding: var(--mobile-space-3) var(--mobile-workspace-card-padding);
   background: var(--mobile-workspace-surface);
   border: 1px solid var(--mobile-workspace-line);
   border-radius: var(--mobile-workspace-card-radius);
@@ -45,13 +45,13 @@ defineProps<{ order: OrderSummary }>()
 .order-card__number {
   padding-block: 3px;
   color: var(--mobile-workspace-muted);
-  font-size: max(23rpx, 12px, .75rem);
-  font-weight: 600;
+  font-size: var(--mobile-type-caption);
+  font-weight: var(--mobile-font-semibold);
 }
-.order-card__route { gap: 8px; }
+.order-card__route { gap: var(--mobile-space-2); }
 .order-card__chevron { flex: none; color: var(--mobile-workspace-muted); }
 .order-card__foot {
-  padding-top: 8px;
+  padding-top: var(--mobile-space-2);
   border-top: 1px solid var(--mobile-workspace-line);
 }
 

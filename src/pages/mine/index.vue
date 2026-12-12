@@ -57,30 +57,32 @@ function openFeature(key: WorkspaceKey) {
 </script>
 
 <template>
-  <MobileWorkspace :container-class="['page shipper-page', themeName]">
+  <MobileWorkspace :container-class="['page shipper-page mobile-page mobile-business-account', themeName]">
     <MobileTopBar capsule="always" title="我的" :eyebrow="demo ? '演示模式' : undefined" />
     <view class="shipper-content shipper-content--tabbed" role="main">
-      <MobileAccountIdentity v-if="data" :name="data.displayName" :detail="accountDetail">
-        <template #details>
-          <view v-if="data.customerName" class="mobile-row mobile-row--static">
-            <view class="mobile-row__body">
-              <text class="mobile-row__detail">所属客户</text>
-              <text class="mobile-row__label" translate="no">{{ data.customerName }}</text>
+      <view v-if="data" class="mobile-business-account__summary">
+        <MobileAccountIdentity :name="data.displayName" :detail="accountDetail" initials>
+          <template #details>
+            <view v-if="data.customerName" class="mobile-row mobile-row--static">
+              <view class="mobile-row__body">
+                <text class="mobile-row__detail">所属客户</text>
+                <text class="mobile-row__label" translate="no">{{ data.customerName }}</text>
+              </view>
             </view>
-          </view>
-          <view v-if="data.tenantName" class="mobile-row mobile-row--static">
-            <view class="mobile-row__body">
-              <text class="mobile-row__detail">物流服务商</text>
-              <text class="mobile-row__label" translate="no">{{ data.tenantName }}</text>
+            <view v-if="data.tenantName" class="mobile-row mobile-row--static">
+              <view class="mobile-row__body">
+                <text class="mobile-row__detail">物流服务商</text>
+                <text class="mobile-row__label" translate="no">{{ data.tenantName }}</text>
+              </view>
             </view>
-          </view>
-        </template>
-      </MobileAccountIdentity>
+          </template>
+        </MobileAccountIdentity>
+      </view>
       <TmsPageSkeleton v-else label="正在加载账号资料…" :error="error" @retry="refresh" />
       <view v-for="group in groups" :key="group.title" class="mobile-group-section">
         <MobileSectionHeading :title="group.title" />
         <view class="mobile-group">
-          <MobileAction v-for="key in group.keys" :key="key" class="mobile-row" @click="openFeature(key)">
+          <MobileAction v-for="key in group.keys" :key="key" class="mobile-row mobile-business-account__row" @click="openFeature(key)">
             <view class="mobile-row__icon"><MobileIcon :name="workspace(key).icon" size="17px" /></view>
             <text class="mobile-row__body mobile-row__label">{{ workspace(key).title }}</text>
             <MobileIcon class="mobile-row__chevron" name="chevron" size="14px" />
@@ -90,15 +92,15 @@ function openFeature(key: WorkspaceKey) {
       <view class="mobile-group-section">
         <MobileSectionHeading title="设置与账号" />
         <view class="mobile-group">
-          <MobileAction class="mobile-row" @click="settings">
+          <MobileAction class="mobile-row mobile-business-account__row" @click="settings">
             <view class="mobile-row__icon"><MobileIcon name="settings" size="17px" /></view>
-            <text class="mobile-row__body mobile-row__label">界面设置</text>
+            <text class="mobile-row__body mobile-row__label">外观设置</text>
             <MobileIcon class="mobile-row__chevron" name="chevron" size="14px" />
           </MobileAction>
           <MobileWechatPhoneBinding v-if="canBindWechatPhone" :key="auth.session?.user?.id" :bind-phone="bindWechatPhone" />
         </view>
-        <view class="mobile-group mine-sign-out">
-          <MobileAction class="mobile-row mobile-row--danger" @click="logoutOpen = true">
+        <view class="mobile-group mobile-settings-danger-row mine-sign-out">
+          <MobileAction class="mobile-row mobile-row--danger" tone="danger" @click="logoutOpen = true">
             <text class="mobile-row__label">{{ logoutLabel }}</text>
           </MobileAction>
         </view>
@@ -110,5 +112,5 @@ function openFeature(key: WorkspaceKey) {
 </template>
 
 <style scoped lang="scss">
-.mine-sign-out { margin-top: 4px; }
+.mine-sign-out { margin-top: var(--mobile-space-2); }
 </style>

@@ -198,20 +198,21 @@ async function retrySelectedRead() {
 </template>
 
 <style scoped lang="scss">
-.message-heading { margin-bottom: -7px; }
+.message-heading { margin-bottom: calc(-1 * var(--mobile-space-2)); }
 .message-heading .mobile-group-title { margin-block: 0; }
 .message-detail-title { min-width: 0; overflow-wrap: anywhere; }
 .message-detail-heading .shipper-inline { flex: none; }
-.message-filter[aria-pressed="true"] { background: var(--tms-primary-soft); }
+.message-filter { border-radius: var(--mobile-control-radius); }
+.message-filter[aria-pressed="true"] { background: var(--mobile-directory-active-fill); }
 .message-row { min-height: 68px; }
 .message-row__content { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.message-row__meta { flex: none; display: grid; justify-items: end; gap: 5px; }
-.message-time { color: var(--mobile-workspace-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.message-row__meta { flex: none; display: grid; justify-items: end; gap: var(--mobile-space-1); }
+.message-time { color: var(--mobile-workspace-muted); font-size: var(--mobile-type-caption); font-variant-numeric: tabular-nums; }
 .message-state {
   color: var(--tms-primary-strong); background: var(--tms-primary-soft); padding: 2px 7px;
-  border-radius: 999px; font-size: 12px; font-weight: 650; white-space: nowrap;
+  border-radius: 999px; font-size: var(--mobile-type-caption); font-weight: var(--mobile-font-semibold); white-space: nowrap;
 }
 .message-state--todo { color: var(--mobile-workspace-ink); background: var(--tms-orange-soft); }
 .message-content { color: var(--tms-text); white-space: pre-wrap; overflow-wrap: anywhere; }
-.message-link { min-height: 44px; color: var(--tms-primary); font-weight: 650; display: flex; align-items: center; }
+.message-link { min-height: var(--mobile-touch-min); color: var(--tms-primary); font-weight: var(--mobile-font-semibold); display: flex; align-items: center; }
 </style>

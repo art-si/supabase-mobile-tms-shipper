@@ -28,6 +28,8 @@ export const useAuthStore = defineStore('auth', {
     session: null as Session | null,
     demo: false,
     staff: false,
+    // Presentation only. The shipment form and submission still recheck current permissions.
+    shipmentEntry: null as boolean | null,
     staffMenus: [] as string[],
     staffButtons: [] as string[],
     hydrated: false
@@ -71,6 +73,7 @@ export const useAuthStore = defineStore('auth', {
       this.session = null
       this.demo = false
       this.staff = false
+      this.shipmentEntry = null
       this.staffMenus = []
       this.staffButtons = []
       uni.removeStorageSync(SESSION_KEY)
@@ -88,11 +91,12 @@ export const useAuthStore = defineStore('auth', {
       await this.authenticated((token) => bindWechatPhoneCode(phoneCode, token), { retryUnauthorized: false })
     },
     async completeSignIn(session: Session) {
+      let shipmentEntry = false
       let menus: string[] = []
       let buttons: string[] = []
       try {
         try {
-          await fetchShipperProfile(session.access_token)
+          shipmentEntry = (await fetchShipperProfile(session.access_token)).canCreate === true
         } catch (cause) {
           if (!(cause instanceof ApiError) || !['SHIPPER_NOT_BOUND', 'NOT_FOUND'].includes(cause.code)) throw cause
           menus = await fetchStaffMenus(session.access_token)
@@ -106,6 +110,7 @@ export const useAuthStore = defineStore('auth', {
       this.clear()
       this.saveSession(session)
       this.staff = menus.length > 0
+      this.shipmentEntry = shipmentEntry
       this.staffMenus = menus
       this.staffButtons = buttons
       if (this.staff) uni.setStorageSync(STAFF_KEY, true)

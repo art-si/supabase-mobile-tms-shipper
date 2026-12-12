@@ -457,48 +457,48 @@ async function submit() {
 
 <style scoped lang="scss">
 @use '@mobile-core/styles/form';
-.shipment-form { gap: 20px; padding-bottom: 24px; }
+.shipment-form { gap: var(--mobile-space-4); padding-bottom: var(--mobile-space-6); }
 .shipment-recovery {
-  --mobile-inline-pair-gap: 8px;
+  --mobile-inline-pair-gap: var(--mobile-space-2);
   padding: 12px 16px;
   border-radius: var(--tms-control-radius);
   background: var(--tms-primary-soft);
   color: var(--tms-primary-strong);
-  font-size: 14px;
+  font-size: var(--mobile-type-name);
   line-height: 1.5;
 }
 .shipment-required text { color: var(--tms-red-strong); }
 .shipment-notice {
   padding: 0 12px;
   border: 1px solid var(--mobile-workspace-line);
-  border-radius: 12px;
+  border-radius: var(--mobile-control-radius);
   background: var(--mobile-workspace-surface);
 }
 
-.shipment-group { display: grid; min-width: 0; gap: 7px; }
-.shipment-group__header { min-height: 44px; padding-inline: 4px 0; }
+.shipment-group { display: grid; min-width: 0; gap: var(--mobile-space-2); }
+.shipment-group__header { min-height: var(--mobile-touch-min); padding-inline: 4px 0; }
 .shipment-group__heading {
-  --mobile-inline-pair-gap: 8px;
+  --mobile-inline-pair-gap: var(--mobile-space-2);
   color: var(--mobile-workspace-accent);
 }
 
 .shipment-section,
-.shipment-cargo { display: grid; min-width: 0; gap: 16px; }
+.shipment-cargo { display: grid; min-width: 0; gap: var(--mobile-space-4); }
 .shipment-count { font-variant-numeric: tabular-nums; }
 .shipment-fields { @include form.field-grid; }
 .shipment-quantity { grid-column: 1 / -1; }
 
-.shipment-cargo + .shipment-cargo { padding-top: 16px; border-top: 1px solid var(--mobile-workspace-line); }
+.shipment-cargo + .shipment-cargo { padding-top: var(--mobile-space-4); border-top: 1px solid var(--mobile-workspace-line); }
 .shipment-cargo__header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
-.shipment-cargo__label { color: var(--mobile-workspace-muted); font-size: 14px; font-weight: 650; }
-.shipment-cargo__tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.shipment-cargo__label { color: var(--mobile-workspace-muted); font-size: var(--mobile-type-name); font-weight: var(--mobile-font-semibold); }
+.shipment-cargo__tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mobile-space-2); }
 .shipment-add {
   justify-self: start;
-  padding-inline: 12px;
+  padding-inline: var(--mobile-space-3);
   border-radius: var(--tms-control-radius);
   background: var(--tms-primary-soft);
 }
-.shipment-remove { min-width: 44px; color: var(--tms-red-strong); }
+.shipment-remove { min-width: var(--mobile-touch-min); color: var(--tms-red-strong); }
 
 @media (min-width: 420px) {
   .shipment-fields--measurements { @include form.field-grid($columns: 3, $min-width: 110px); }

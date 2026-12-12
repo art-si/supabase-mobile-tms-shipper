@@ -53,14 +53,14 @@ onPullDownRefresh(async () => { await refresh(); uni.stopPullDownRefresh() })
       :title="auth.staff ? '物流工作台' : '发货工作台'"
       :eyebrow="demo ? '演示模式' : undefined"
       :subtitle="data?.profile.customerName"
-      show-menu menu-icon="settings" menu-label="界面设置" @menu="settings"
+      show-menu menu-icon="settings" menu-label="外观设置" @menu="settings"
     />
 
     <view class="shipper-content shipper-content--tabbed home-content" role="main">
       <template v-if="auth.staff && !error">
         <view class="mobile-group">
           <view class="home-next">
-            <MobileSectionHeading title="运输业务" description="查看待配载运输单和在途运单。" />
+            <MobileSectionHeading title="运输业务" />
             <TmsAction class="tms-primary-action" @click="openOrders()">
               <MobileInlineLabel icon="waybill" label="查看运单" />
             </TmsAction>
@@ -75,7 +75,7 @@ onPullDownRefresh(async () => { await refresh(); uni.stopPullDownRefresh() })
       <template v-else-if="data">
         <view class="mobile-group">
           <view class="home-next">
-            <MobileSectionHeading :title="data.profile.canCreate ? '发货委托' : '订单查询'" :description="data.profile.canCreate ? '填写货物与收发信息，跟踪运输进度。' : '查看本企业订单、回单与对账。发货权限请联系服务商开通。'" />
+            <MobileSectionHeading v-if="!data.profile.canCreate" title="订单查询" description="可查订单、回单与对账。发货权限请联系服务商开通。" />
             <TmsAction v-if="data.profile.canCreate" class="tms-primary-action" @click="openShipmentForm">
               <MobileInlineLabel icon="add" label="我要发货" />
             </TmsAction>
@@ -95,7 +95,7 @@ onPullDownRefresh(async () => { await refresh(); uni.stopPullDownRefresh() })
             <TmsOrderCard v-for="order in data.recent" :key="order.id" :order="order" />
           </view>
           <MobileEmptyState v-else class="shipper-card" icon="waybill" title="暂无订单"
-            description="提交发货委托后，可在这里查看运输进度。" />
+            :description="data.profile.canCreate ? '提交发货委托后，可在这里查看运输进度。' : undefined" />
         </view>
       </template>
       <TmsPageSkeleton v-else label="正在加载工作台…" :error="error" @retry="refresh" />
@@ -107,11 +107,11 @@ onPullDownRefresh(async () => { await refresh(); uni.stopPullDownRefresh() })
 
 <style scoped lang="scss">
 .shipper-home-page { --mobile-header-subtitle-wrap: normal; }
-.home-content { row-gap: 20px; }
-.home-section { display: grid; gap: 8px; min-width: 0; }
+.home-content { row-gap: var(--mobile-space-5); }
+.home-section { display: grid; gap: var(--mobile-space-2); min-width: 0; }
 .home-next {
   display: grid;
-  gap: 12px;
+  gap: var(--mobile-space-3);
   padding: var(--mobile-workspace-card-padding);
 }
 .home-secondary { border-top: 1px solid var(--mobile-workspace-line); }
@@ -120,6 +120,6 @@ onPullDownRefresh(async () => { await refresh(); uni.stopPullDownRefresh() })
   --mobile-metric-grid-background: transparent;
   --mobile-metric-grid-radius: 0;
   --mobile-metric-height: 64px;
-  padding: 4px var(--mobile-workspace-card-padding) 8px;
+  padding: var(--mobile-space-1) var(--mobile-workspace-card-padding) var(--mobile-space-2);
 }
 </style>

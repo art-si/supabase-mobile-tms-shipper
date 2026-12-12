@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="TMS 司机端">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="TMS 货主端">
   <defs>
     <linearGradient id="brand" x1="0" y1="0" x2="1" y2="1">
-      <stop stop-color="#4f46e5" />
-      <stop offset="1" stop-color="#2563eb" />
+      <stop stop-color="#127464" />
+      <stop offset="1" stop-color="#139e84" />
     </linearGradient>
   </defs>
   <rect x="13" y="12" width="37" height="37" rx="10" transform="rotate(45 31.5 30.5)" fill="url(#brand)" />

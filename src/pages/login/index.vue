@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
+import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
+import parcelRoute from './parcel-route.svg?raw'
 import MobileLogin from '@mobile-core/components/MobileLogin.vue'
 import { parseLoginAccount } from '@mobile-core/account'
 import { isWechatPhoneLoginEnabled, wechatPhoneLoginError } from '@mobile-core/wechat-phone-login'
@@ -8,14 +11,14 @@ import { usePageTheme } from '@/composables/usePageTheme'
 import { demoEnabled, hasSupabaseConfig, userMessage } from '@/api/supabase'
 
 const auth = useAuthStore()
-const { theme } = usePageTheme()
+const { theme, themeName } = usePageTheme()
+const backdrop = computed(() => 'data:image/svg+xml;charset=utf-8,' +
+  encodeURIComponent(parcelRoute.replaceAll('currentColor', theme.mapColor)))
 const brand = {
   name: 'TMS',
   badge: '货主端',
-  eyebrow: '亿企工场 · 智慧物流',
-  title: '每一票货，都有迹可循',
-  description: '发货委托、运输进度与签收回单集中查看。',
-  benefits: ['运单进度同步', '签收回单可查']
+  title: '账号登录',
+  description: ''
 }
 
 function goHome() {
@@ -50,16 +53,16 @@ function startDemo() {
 </script>
 
 <template>
-  <view class="shipper-page">
+  <MobileWorkspace :container-class="['page shipper-page mobile-workbench-auth', themeName]" protect-weixin-capsule>
     <MobileLogin
       :theme-name="'tms-' + theme.preset"
+      presentation="workbench"
       :brand="brand"
+      :backdrop-src="backdrop"
       account-label="登录账号"
-      account-placeholder="请输入手机号或邮箱"
-      account-hint="使用物流服务商开通的 TMS 账号"
+      account-placeholder="手机号或邮箱"
       remember-key="tms-shipper-account"
-      help-text="首次使用请联系物流服务商开通账号。"
-      forgot-password-text="请联系物流服务商重置密码"
+      forgot-password-text="首次开通账号或重置密码，请联系物流服务商。"
       :authenticate="authenticate"
       :authenticate-phone="authenticatePhone"
       :explain-error="explainError"
@@ -68,5 +71,5 @@ function startDemo() {
       :notice="hasSupabaseConfig ? undefined : '当前未连接货主服务，请联系管理员。'"
       @success="goHome"
     />
-  </view>
+  </MobileWorkspace>
 </template>

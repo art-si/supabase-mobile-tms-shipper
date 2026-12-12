@@ -65,8 +65,8 @@ void load()
     <TmsPageSkeleton v-if="busy || error" compact label="正在加载运单…" :error="error" @retry="load" />
     <template v-else-if="data?.records.length">
       <view v-for="row in data.records" :key="row.id" class="card shipper-card shipper-stack dispatch-row">
-        <view class="shipper-heading">
-          <text class="dispatch-row__number" translate="no">{{ row.waybill_no || row.order_no || '暂无单号' }}</text>
+        <view class="mobile-card-identity">
+          <text class="dispatch-row__number mobile-card-identity__main" translate="no">{{ row.waybill_no || row.order_no || '暂无单号' }}</text>
           <TmsStatusTag
             :status="mode === 'pending' ? row.order_status || 'pending_load' : row.waybill_status || row.status || ''"
             :batch="mode === 'loaded'"
@@ -106,14 +106,14 @@ void load()
   padding-inline-start: 2px;
 }
 .dispatch-link { margin-inline-start: auto; }
-.dispatch-row { gap: 10px; }
+.dispatch-row { gap: var(--mobile-space-2); }
 .dispatch-row__number {
   color: var(--mobile-workspace-muted);
-  font-size: max(23rpx, 12px);
-  font-weight: 600;
+  font-size: var(--mobile-type-caption);
+  font-weight: var(--mobile-font-semibold);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.dispatch-row__cargo { padding-top: 8px; border-top: 1px solid var(--mobile-workspace-line); }
+.dispatch-row__cargo { padding-top: var(--mobile-space-2); border-top: 1px solid var(--mobile-workspace-line); }
 .dispatch-pagination { flex-wrap: wrap; }
 </style>

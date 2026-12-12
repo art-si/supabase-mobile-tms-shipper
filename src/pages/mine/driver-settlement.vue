@@ -115,7 +115,7 @@ function paginate(step: -1 | 1) {
 </script>
 
 <template>
-  <MobileWorkspace :container-class="['page shipper-page', themeName]">
+  <MobileWorkspace :container-class="['page shipper-page mobile-page', themeName]">
     <MobileTopBar
       capsule="always" :title="driver ? '司机费用流水' : '司机对账'"
       :eyebrow="auth.demo ? '演示模式' : undefined"
