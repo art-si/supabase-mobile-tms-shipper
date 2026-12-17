@@ -6,6 +6,8 @@ import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import parcelRoute from './parcel-route.svg?raw'
 import MobileAuthMark from '@mobile-core/components/MobileAuthMark.vue'
 import MobileLogin from '@mobile-core/components/MobileLogin.vue'
+import MobileWorkspaceLogin from '@mobile-core/components/MobileWorkspaceLogin.vue'
+import { workspaceAccount } from '@mobile-core/workspace-account'
 import { parseLoginAccount } from '@mobile-core/account'
 import { isWechatPhoneLoginEnabled, wechatPhoneLoginError } from '@mobile-core/wechat-phone-login'
 import { useAuthStore } from '@/stores/auth'
@@ -13,6 +15,7 @@ import { usePageTheme } from '@/composables/usePageTheme'
 import { demoEnabled, hasSupabaseConfig, userMessage } from '@/api/supabase'
 
 const auth = useAuthStore()
+const fromWorkspace = workspaceAccount()
 const { theme, themeName } = usePageTheme()
 const mark = staticAsset('favicon.svg')
 const backdrop = computed(() => 'data:image/svg+xml;charset=utf-8,' +
@@ -29,6 +32,7 @@ function goHome() {
 }
 
 onShow(() => {
+  if (fromWorkspace) return
   auth.hydrate()
   if (auth.active) goHome()
 })
@@ -57,7 +61,8 @@ function startDemo() {
 
 <template>
   <MobileWorkspace :container-class="['page shipper-page mobile-page mobile-workbench-auth', themeName]" protect-weixin-capsule>
-    <MobileLogin
+    <MobileWorkspaceLogin v-if="fromWorkspace" name="货主端" :mark="mark" :enter="auth.enterFromWorkspace" @success="goHome" />
+    <MobileLogin v-else
       :theme-name="'tms-' + theme.preset"
       presentation="workbench"
       :brand="brand"

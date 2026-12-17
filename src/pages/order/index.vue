@@ -23,6 +23,7 @@ import MobileEmptyState from '@mobile-core/components/MobileEmptyState.vue'
 import MobileSearch from '@mobile-core/components/MobileSearch.vue'
 import MobileSegmented from '@mobile-core/components/MobileSegmented.vue'
 import MobileTopBar from '@mobile-core/components/MobileTopBar.vue'
+import { leaveWorkspace, workspaceAccount } from '@mobile-core/workspace-account'
 import { watchMobilePageQuery } from '@mobile-core/watchMobilePageQuery'
 import { createLatestRequest } from '@mobile-core/latest-request'
 
@@ -142,6 +143,7 @@ async function loadMore(automatic = false) {
 <template>
   <MobileWorkspace :container-class="['page shipper-page mobile-page', themeName]">
     <MobileTopBar capsule="always" title="运单" :eyebrow="demo ? '演示模式' : undefined"
+      :show-back="auth.staff && workspaceAccount()" :back-action="leaveWorkspace" back-label="返回工作台"
       :show-menu="auth.staff" menu-icon="message" menu-label="AI 使用指南" @menu="guideOpen = true" />
     <view class="shipper-content shipper-content--tabbed" role="main">
       <template v-if="!auth.staff">

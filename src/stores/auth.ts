@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { leaveWorkspace, requestWorkspaceSession, workspaceAccount } from '@mobile-core/workspace-account'
 import { redirectToLogin } from '@mobile-core/login-navigation'
 import { fetchShipperProfile } from '@/api/shipper'
 import { fetchStaffButtons, fetchStaffMenus } from '@/api/staff'
@@ -41,6 +42,7 @@ export const useAuthStore = defineStore('auth', {
     hydrate() {
       if (this.hydrated) return
       this.hydrated = true
+      if (workspaceAccount()) return
       try {
         const cached = uni.getStorageSync(SESSION_KEY)
         const value: unknown = typeof cached === 'string' && cached ? JSON.parse(cached) : null
@@ -66,19 +68,26 @@ export const useAuthStore = defineStore('auth', {
     },
     saveSession(session: Session) {
       this.session = useExpiry(session)
+      if (workspaceAccount()) return
       uni.setStorageSync(SESSION_KEY, JSON.stringify(this.session))
     },
     clear() {
-      clearShipmentDraft()
+      if (!workspaceAccount()) clearShipmentDraft()
       this.session = null
       this.demo = false
       this.staff = false
       this.shipmentEntry = null
       this.staffMenus = []
       this.staffButtons = []
+      if (workspaceAccount()) return
       uni.removeStorageSync(SESSION_KEY)
       uni.removeStorageSync(DEMO_KEY)
       uni.removeStorageSync(STAFF_KEY)
+    },
+    async enterFromWorkspace() {
+      const session = await requestWorkspaceSession('tms-shipper')
+      if (this.session && this.session.user.id !== session.user.id) throw new Error('账号已切换，请重新进入。')
+      await this.completeSignIn(session)
     },
     async login(account: string, password: string) {
       await this.completeSignIn(await loginWithPassword(account, password))
@@ -104,7 +113,7 @@ export const useAuthStore = defineStore('auth', {
           buttons = await fetchStaffButtons(session.access_token)
         }
       } catch (error) {
-        void revokeSession(session.access_token).catch(() => undefined)
+        if (!workspaceAccount()) void revokeSession(session.access_token).catch(() => undefined)
         throw error
       }
       this.clear()
@@ -113,7 +122,7 @@ export const useAuthStore = defineStore('auth', {
       this.shipmentEntry = shipmentEntry
       this.staffMenus = menus
       this.staffButtons = buttons
-      if (this.staff) uni.setStorageSync(STAFF_KEY, true)
+      if (this.staff && !workspaceAccount()) uni.setStorageSync(STAFF_KEY, true)
     },
     permits(key: WorkspaceKey) {
       if (this.demo) return true
@@ -143,6 +152,11 @@ export const useAuthStore = defineStore('auth', {
       uni.setStorageSync(DEMO_KEY, true)
     },
     async refresh(): Promise<Session> {
+      if (workspaceAccount()) {
+        await this.enterFromWorkspace()
+        if (!this.session) throw new ApiError(401, '')
+        return this.session
+      }
       const previous = this.session
       if (!previous?.refresh_token) throw new ApiError(401, '')
       if (refreshing?.token === previous.refresh_token) return refreshing.promise
@@ -180,6 +194,7 @@ export const useAuthStore = defineStore('auth', {
       }
     },
     logout() {
+      if (leaveWorkspace()) return
       const token = this.session?.access_token
       this.clear()
       if (token) void revokeSession(token).catch(() => undefined)
