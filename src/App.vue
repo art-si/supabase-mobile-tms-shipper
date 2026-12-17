@@ -1,34 +1,37 @@
 <script setup lang="ts">
+import { useAppBack } from '@mobile-core/app-back'
+useAppBack()
+
 import { useBusinessAppearance } from '@mobile-core/business-appearance'
 import { SUPABASE_URL, SUPABASE_KEY } from '@/api/supabase'
 import { onLaunch } from '@dcloudio/uni-app'
 import { useAuthStore } from '@/stores/auth'
-// #ifdef H5
-import { App as NativeApp } from '@capacitor/app'
-import { registerAndroidBackHandler } from '@mobile-core/android-back'
-// #endif
 
 onLaunch(() => {
   useAuthStore().hydrate()
-  // #ifdef H5
-  registerAndroidBackHandler(NativeApp)
-  // #endif
 })
 
 const appearanceAuth = useAuthStore()
 useBusinessAppearance(() => appearanceAuth.session, SUPABASE_URL, SUPABASE_KEY)
+
+// #ifdef APP && VUE3-VAPOR
+import { useNativeIconFont } from '@mobile-core/native-icon-font'
+useNativeIconFont()
+// #endif
 </script>
 
 <style lang="scss">
 @use '@mobile-core/styles/business-appearance.scss' as appearance;
 @use '@mobile-core/styles/global.scss' as mobile;
 @use '@mobile-core/styles/actions.scss' as actions;
+@use '@mobile-core/styles/form.scss' as form;
 @use '@mobile-core/styles/workspace.scss';
 @use '@mobile-core/styles/grouped-list.scss' as grouped-list;
 
 @include mobile.apply('tms');
 @include workspace.apply('shipper');
 @include grouped-list.styles();
+@include form.native-field-grid-cells;
 
 page {
   min-height: 100%;
@@ -49,8 +52,22 @@ body {
 
 @include appearance.apply('tms', '.shipper-page');
 
+// Keep editable controls on the current theme.
+.shipper-page.mobile-workspace {
+  --tms-line-subtle: var(--mobile-workspace-line);
+  --mobile-action-primary-radius: var(--mobile-control-radius);
+  --mobile-field-background: var(--mobile-workspace-surface);
+  --mobile-field-line: var(--mobile-workspace-line);
+}
+.shipper-content { padding-top: var(--mobile-space-2); }
+.shipper-card { --tms-surface-soft: var(--mobile-workspace-surface); }
+.mobile-action.shipper-inline {
+  min-width: var(--mobile-touch-min);
+  min-height: var(--mobile-touch-min);
+}
+
 // Disabled text actions must not pick up uni-button's opaque light background.
-@include actions.disabled-state('.shipper-page .mobile-action.shipper-inline') {
+@include actions.disabled-state('.mobile-action.shipper-inline') {
   color: var(--mobile-workbench-disabled-ink);
   background-color: transparent;
 }

@@ -40,6 +40,26 @@ const GROUP_TONES: Record<OrderGroup, MobileStatusTone> = {
   cancelled: 'gray'
 }
 
+const SHIPMENT_STEPS = ['发货委托', '配载派车', '司机接单', '运输签收'] as const
+
+const SHIPMENT_PROGRESS: Record<OrderStatus, { current: number; note: string } | null> = {
+  created: { current: 1, note: '委托已提交，等待物流服务商配载派车。' },
+  pending_load: { current: 1, note: '等待物流服务商配载派车；派单后指定司机才能接单。' },
+  partially_dispatched: { current: 1, note: '部分货物已配载，其余批次仍待安排。各批次状态见下方。' },
+  pending_order: { current: 2, note: '已配载，等待司机接单。' },
+  pending_pickup: { current: 3, note: '司机已接单，等待提货。' },
+  transporting: { current: 3, note: '货物运输中，可查看各批次进度。' },
+  partially_signed: { current: 3, note: '部分批次已签收，其余签收结果待更新。' },
+  signed: { current: 3, note: '订单已签收，可在下方查看已归档的回单。' },
+  completed: { current: 3, note: '运输已完成，可在下方查看已归档的回单。' },
+  cancelled: null,
+}
+
+export function shipmentProgress(status: OrderStatus) {
+  const state = SHIPMENT_PROGRESS[status]
+  return state ? { steps: SHIPMENT_STEPS, ...state } : null
+}
+
 export function orderGroup(status: OrderStatus): OrderGroup {
   return ORDER_STATUS[status]?.group ?? 'pending'
 }

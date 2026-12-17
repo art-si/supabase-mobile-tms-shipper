@@ -1,6 +1,6 @@
 import { request } from './supabase'
 
-interface PermissionRow { name: string; type?: string }
+interface PermissionRow { name: string; type?: string; meta?: { authMark?: string } }
 const applications = ['tms', 'fms', 'vms']
 export const STAFF_PAGE_SIZE = 20
 
@@ -17,7 +17,7 @@ export async function fetchStaffMenus(token: string) {
 
 export async function fetchStaffButtons(token: string) {
   const result = await rpc<PermissionRow[]>(token, 'get_current_user_button_permissions')
-  return result.map((row) => row.name)
+  return result.filter((row) => row.type === 'button').map((row) => row.meta?.authMark || row.name)
 }
 
 export type WorkbenchMode = 'pending' | 'loaded'

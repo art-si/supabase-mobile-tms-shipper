@@ -1,0 +1,19 @@
+{
+  "platforms": [
+    "web",
+    "mp-weixin",
+    "app-android",
+    "app-ios",
+    "app-harmony"
+  ],
+  "manifest": {
+    "uni-app-x": {
+      "vapor": true
+    },
+    "app-harmony": {
+      "distribute": {
+        "bundleName": "dev.mobileworkspace.tmsshipper"
+      }
+    }
+  }
+}

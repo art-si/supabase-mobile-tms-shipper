@@ -40,7 +40,7 @@ export function useShipper() {
     },
     profile,
     dashboard,
-    showShipment: computed(() => auth.staff ? auth.permits('open') : auth.demo || auth.shipmentEntry === true),
+    showShipment: computed(() => !auth.staff && (auth.demo || auth.shipmentEntry === true)),
     list: (query: OrderQuery) => auth.demo ? demoApi.list(query) : auth.authenticated((token) => fetchOrders(token, query)),
     detail: (id: string) => auth.demo ? demoApi.detail(id) : auth.authenticated((token) => fetchOrder(token, id)),
     stations: () => auth.demo ? demoApi.stations() : auth.authenticated(fetchStations),
@@ -61,6 +61,7 @@ export function useShipper() {
       if (!auth.demo && !(await profile()).canCreate) {
         throw new ApiError(403, 'SHIPPER_READ_ONLY')
       }
+      if (!owner || shipmentOwner.value !== owner) throw new ApiError(401, '')
       const result = auth.demo
         ? await demoApi.create(requestId, draft)
         : await auth.authenticated((token) => createOrder(token, requestId, draft))

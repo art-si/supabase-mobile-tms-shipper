@@ -9,8 +9,9 @@ import type { OrderUpdate } from '@/api/types'
 import { usePageResource, useShipper } from '@/composables/useShipper'
 import { usePageTheme } from '@/composables/usePageTheme'
 import { formatTime, openOrder, statusAppearance } from '@/utils/orders'
-import { workspaceUrl } from '@/utils/workspace'
+import { workspaceUrl, WORKSPACES } from '@/utils/workspace'
 import TmsAction from '@mobile-core/components/MobileAction.vue'
+import MobileSegmented from '@mobile-core/components/MobileSegmented.vue'
 import MobileEmptyState from '@mobile-core/components/MobileEmptyState.vue'
 import TmsBottomNav from '@/components/business/TmsBottomNav.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
@@ -28,7 +29,8 @@ type Message = { id: string; title: string; content: string; createdAt: string; 
 
 const { themeName } = usePageTheme()
 const { auth, demo, messages, readMessage, shipmentOwner, shipmentRevision } = useShipper()
-const unreadOnly = ref(false)
+const filter = ref<'all' | 'unread'>('all')
+const unreadOnly = computed(() => filter.value === 'unread')
 const selected = ref<Message>()
 const marking = ref(new Set<string>())
 const acknowledged = new Set<string>()
@@ -79,7 +81,14 @@ function isUnread(item: Message) {
 
 const visible = computed(() => unreadOnly.value ? (data.value || []).filter(isUnread) : (data.value || []))
 const unread = computed(() => (data.value || []).filter(isUnread).length)
+const messageOptions = computed(() => [
+  { value: 'all', label: auth.staff ? '通知与待办' : '全部消息' },
+  { value: 'unread', label: '仅未读（' + unread.value + '）' }
+] as const)
 const markingSelected = computed(() => selected.value && marking.value.has(messageKey(selected.value)))
+const orderNotice = computed(() => selected.value && 'staff' in selected.value
+  && selected.value.staff.routePath === WORKSPACES.open.path
+  && !selected.value.staff.routeQuery?.id && !selected.value.staff.routeQuery?.orderId && auth.permits('open'))
 const staffLink = computed(() => selected.value && 'staff' in selected.value && selected.value.staff.routePath
   ? workspaceUrl(selected.value.staff.routePath, selected.value.staff.routeQuery) : '')
 
@@ -153,6 +162,7 @@ async function retrySelectedRead() {
           </view>
           <text class="message-time">{{ formatTime(selected.createdAt, true) }}</text>
           <text class="message-content">{{ selected.content || '暂无消息详情。' }}</text>
+          <text v-if="orderNotice" class="shipper-copy">需要开单时，请在移动 TMS 打开「发货开单」。</text>
           <!-- #ifdef H5 -->
           <a v-if="staffLink" :href="staffLink" target="_blank" rel="noopener noreferrer" class="message-link">查看关联业务</a>
           <!-- #endif -->
@@ -162,13 +172,8 @@ async function retrySelectedRead() {
           :message="detailReadError" retry-text="重试标记已读" @retry="retrySelectedRead" />
       </template>
       <template v-else>
-        <view class="shipper-heading message-heading">
-          <text class="mobile-group-title" role="heading" aria-level="2">{{ auth.staff ? '通知与待办' : '运输动态' }}</text>
-          <TmsAction class="shipper-inline message-filter" :aria-pressed="unreadOnly" @click="unreadOnly = !unreadOnly">
-            仅未读（{{ unread }}）
-          </TmsAction>
-        </view>
-        <TmsPageSkeleton v-if="busy || error" compact label="正在加载消息…" :error="error" @retry="refresh" />
+        <MobileSegmented v-model="filter" :options="messageOptions" label="消息筛选" single-row />
+        <TmsPageSkeleton v-if="(busy && !data) || error" compact label="正在加载消息…" :error="error" @retry="refresh" />
         <view v-else-if="visible.length" class="mobile-group">
           <TmsAction
             v-for="item in visible" :key="messageKey(item)" class="mobile-row message-row"
@@ -198,12 +203,8 @@ async function retrySelectedRead() {
 </template>
 
 <style scoped lang="scss">
-.message-heading { margin-bottom: calc(-1 * var(--mobile-space-2)); }
-.message-heading .mobile-group-title { margin-block: 0; }
 .message-detail-title { min-width: 0; overflow-wrap: anywhere; }
 .message-detail-heading .shipper-inline { flex: none; }
-.message-filter { border-radius: var(--mobile-control-radius); }
-.message-filter[aria-pressed="true"] { background: var(--mobile-directory-active-fill); }
 .message-row { min-height: 68px; }
 .message-row__content { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .message-row__meta { flex: none; display: grid; justify-items: end; gap: var(--mobile-space-1); }

@@ -12,7 +12,7 @@ interface WorkspaceEntry {
 const pending = { path: '/tms/waybill-management/pending', menu: 'TmsPendingWaybillList', icon: 'waybill' } as const
 
 export const WORKSPACES = {
-  open: { title: '发货开单', icon: 'box', path: '/tms/order-open', menu: 'TmsOrderOpen' },
+  open: { title: '发货开单', icon: 'box', path: '/tms/order-open', menu: 'TmsOrderOpen', permission: 'TmsOrderOpen:Create' },
   pending: { title: '待配载运单', ...pending },
   loaded: { title: '已配载运单', icon: 'vehicle', path: '/tms/waybill-management/loaded', menu: 'TmsLoadedWaybillList' },
   dispatch: { title: '配载', ...pending, permission: 'TmsPendingWaybillList:Dispatch', instruction: '在待配载列表选择运输单，再点「配载调度」。' },
@@ -33,17 +33,40 @@ export const WORKSPACES = {
 export type WorkspaceKey = keyof typeof WORKSPACES
 export const MASTER_DATA: WorkspaceKey[] = ['cargo', 'address', 'driver', 'route', 'vehicle', 'trailer']
 export const SETTLEMENT: WorkspaceKey[] = ['customerSettlement', 'carrierSettlement', 'driverSettlement', 'expenses']
-export const DISPATCH_ACTIONS: WorkspaceKey[] = ['dispatch', 'merge', 'split']
 
 export function workspace(key: WorkspaceKey): WorkspaceEntry { return WORKSPACES[key] }
+
+export function isDispatchWorkspaceKey(key: WorkspaceKey) {
+  return WORKSPACES[key].path === WORKSPACES.pending.path || WORKSPACES[key].path === WORKSPACES.loaded.path
+}
 
 export function isWorkspaceKey(value: unknown): value is WorkspaceKey {
   return typeof value === 'string' && Object.prototype.hasOwnProperty.call(WORKSPACES, value)
 }
 
+/** First-party mobile TMS only. Never send a session to a message-supplied URL. */
+export function mobileOrderUrl() {
+  let base = String(import.meta.env.VITE_TMS_MOBILE_URL || '').trim().replace(/\/+$/, '')
+  // #ifdef H5
+  if (!base && import.meta.env.DEV && ['localhost', '127.0.0.1'].includes(window.location.hostname)) {
+    base = 'http://' + window.location.hostname + ':5181'
+  }
+  // #endif
+  if (!/^https:\/\/[a-z0-9.-]+(?::\d+)?(?:\/[a-zA-Z0-9_-]+)*$/i.test(base)
+    && !(import.meta.env.DEV && /^http:\/\/(?:localhost|127\.0\.0\.1):\d+$/.test(base))) return ''
+  return base + '/?fromShipper=1'
+}
+
 export function workspaceUrl(path: string, query?: Record<string, string | number | boolean | null>, demo = false) {
+  if (path === WORKSPACES.open.path || path === WORKSPACES.pending.path || path === WORKSPACES.loaded.path) return ''
   const configured = import.meta.env.VITE_TMS_WEB_URL?.trim().replace(/\/+$/, '')
-  const base = configured || (demo ? 'https://art-si.github.io/art-supabase-pro' : '')
+  let localWeb = ''
+  // #ifdef H5
+  if (import.meta.env.DEV && ['localhost', '127.0.0.1'].includes(window.location.hostname)) {
+    localWeb = 'http://localhost:3016'
+  }
+  // #endif
+  const base = configured || localWeb || (demo ? 'https://art-si.github.io/art-supabase-pro' : '')
   const secureOrigin = /^https:\/\/[a-z0-9.-]+(?::\d+)?(?:\/[^?#]*)?$/i.test(base)
   const localOrigin = import.meta.env.DEV && /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(?:\/[^?#]*)?$/.test(base)
   if (!(secureOrigin || localOrigin) || !/^\/[a-z0-9_/-]+$/i.test(path)) return ''
@@ -54,6 +77,13 @@ export function workspaceUrl(path: string, query?: Record<string, string | numbe
   return `${base}/#${path}${params ? `?${params}` : ''}`
 }
 
-export function openWorkspace(key: WorkspaceKey) {
-  uni.navigateTo({ url: `/pages/workspace/index?key=${key}` })
+export function workspaceProduct(key: WorkspaceKey) {
+  if (key === 'open') return '移动 TMS'
+  return 'Web ' + workspace(key).path.split('/')[1].toUpperCase()
+}
+
+export function openWorkspace(key: WorkspaceKey, replace = false) {
+  const url = '/pages/workspace/index?key=' + key
+  if (replace) return uni.redirectTo({ url })
+  return uni.navigateTo({ url })
 }

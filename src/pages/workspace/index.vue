@@ -5,7 +5,8 @@ import { onLoad, onShow, onUnload } from '@dcloudio/uni-app'
 import { ApiError, userMessage } from '@/api/supabase'
 import { useAuthStore } from '@/stores/auth'
 import { usePageTheme } from '@/composables/usePageTheme'
-import { isWorkspaceKey, workspace, workspaceUrl, type WorkspaceKey } from '@/utils/workspace'
+import { isDispatchWorkspaceKey, isWorkspaceKey, workspace, workspaceUrl, workspaceProduct, mobileOrderUrl, type WorkspaceKey } from '@/utils/workspace'
+import { openOrders } from '@/utils/orders'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import MobileInlineLabel from '@mobile-core/components/MobileInlineLabel.vue'
 import TmsPageSkeleton from '@mobile-core/components/TmsPageSkeleton.vue'
@@ -14,6 +15,7 @@ import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileEmptyState from '@mobile-core/components/MobileEmptyState.vue'
 import { watchMobilePageQuery } from '@mobile-core/watchMobilePageQuery'
 // #ifdef H5
+import MobileOrderFrame from './MobileOrderFrame.vue'
 import { Browser } from '@capacitor/browser'
 import { isAndroidApp } from '@mobile-core/platform'
 // #endif
@@ -26,8 +28,26 @@ const failure = ref<{ title: string; message: string; retryable: boolean }>()
 const embedded = ref(false)
 const embedError = ref('')
 const entry = computed(() => key.value ? workspace(key.value) : undefined)
-const link = computed(() => entry.value ? workspaceUrl(entry.value.path, undefined, auth.demo) : '')
+const isOrder = computed(() => key.value === 'open')
+const product = computed(() => key.value ? workspaceProduct(key.value) : '业务系统')
+const link = computed(() => isOrder.value ? mobileOrderUrl() : entry.value ? workspaceUrl(entry.value.path, undefined, auth.demo) : '')
+function leaveOrder() {
+  if (getCurrentPages().length > 1) uni.navigateBack()
+  else uni.reLaunch({ url: '/pages/home/index' })
+}
+function orderFailed() {
+  failure.value = { title: '暂时无法进入移动开单', message: '请确认移动 TMS 已启动并允许货主端访问。', retryable: true }
+}
 const canLaunch = computed(() => Boolean(link.value) && !busy.value && !failure.value)
+
+const usingFrame = computed(() => {
+  // #ifdef H5
+  return isOrder.value && canLaunch.value
+  // #endif
+  // #ifndef H5
+  return false
+  // #endif
+})
 
 function dismissEmbed() {
   // #ifdef MP-WEIXIN
@@ -63,7 +83,12 @@ async function checkAccess() {
       failure.value = { title: '找不到此业务入口', message: '请返回所属页面重新进入。', retryable: false }
       return
     }
-    const allowed = await auth.checkWorkspaceAccess(target)
+    if (isDispatchWorkspaceKey(target)) {
+      openOrders()
+      return
+    }
+    const allowed = !(target === 'open' && auth.demo) && await auth.checkWorkspaceAccess(target)
+    if (version === accessVersion && allowed && target === 'open' && !link.value) orderFailed()
     if (version === accessVersion && !allowed) {
       dismissEmbed()
       failure.value = { title: '暂无此业务权限', message: '如需使用，请联系管理员开通。', retryable: false }
@@ -102,11 +127,11 @@ function launchEmbedded() {
   if (embedded.value || !canLaunch.value) return
   embedError.value = ''
   embedded.value = true
-  embedTimeout = setTimeout(() => recoverEmbed('打开 Web TMS 超时，请重试。'), embedTimeoutMs)
+  embedTimeout = setTimeout(() => recoverEmbed('打开' + product.value + '超时，请重试。'), embedTimeoutMs)
 }
 
 function embedFailed() {
-  recoverEmbed('暂时无法打开 Web TMS。请重试，或联系管理员核对业务域名。')
+  recoverEmbed('暂时无法打开' + product.value + '，请核对业务域名。')
 }
 
 onUnload(dismissEmbed)
@@ -125,7 +150,7 @@ async function launchExternal(event: MouseEvent) {
   try {
     await Browser.open({ url: link.value })
   } catch {
-    embedError.value = '暂时无法打开 Web TMS，请检查设备浏览器后重试。'
+    embedError.value = '暂时无法打开 ' + product.value + '，请检查设备浏览器后重试。'
   }
 }
 // #endif
@@ -135,7 +160,10 @@ async function launchExternal(event: MouseEvent) {
   <!-- #ifdef MP-WEIXIN -->
   <web-view v-if="embedded && link" :src="link" @load="clearEmbedTimeout" @error="embedFailed" />
   <!-- #endif -->
-  <MobileWorkspace v-if="!embedded" :container-class="['page shipper-page', themeName]">
+  <!-- #ifdef H5 -->
+  <MobileOrderFrame v-if="isOrder && canLaunch" :destination="link" @error="orderFailed" @back="leaveOrder" />
+  <!-- #endif -->
+  <MobileWorkspace v-if="!embedded && !usingFrame" :container-class="['page shipper-page', themeName]">
     <MobileTopBar capsule="always" :title="entry?.title || '业务工作台'" :eyebrow="auth.demo ? '演示模式' : undefined" show-back />
     <view class="shipper-content" role="main">
       <TmsPageSkeleton v-if="busy" label="正在核对业务权限…" />
@@ -150,20 +178,21 @@ async function launchExternal(event: MouseEvent) {
           <view class="mobile-row mobile-row--static workspace-entry">
             <view class="mobile-row__icon workspace-entry__icon"><MobileIcon :name="entry.icon" size="22px" /></view>
             <view class="mobile-row__body">
-              <text class="section-title" role="heading" aria-level="2">Web TMS 工作台</text>
-              <text v-if="link" class="shipper-copy">使用已开通相应权限的 Web TMS 账号办理。</text>
-              <text v-else class="shipper-copy" role="status">暂未配置 Web TMS 地址，请联系管理员。</text>
+              <text class="section-title" role="heading" aria-level="2">{{ key === 'open' ? '员工开单' : product + ' 工作台' }}</text>
+              <text v-if="key === 'open'" class="shipper-copy">使用有开单权限的员工账号登录移动 TMS。</text>
+              <text v-else-if="link" class="shipper-copy">使用已开通相应权限的 {{ product }} 账号办理。</text>
+              <text v-if="!link" class="shipper-copy" role="status">此环境还没有可用的 {{ product }} 地址。</text>
             </view>
           </view>
           <text v-if="embedError" class="shipper-error" role="alert">{{ embedError }}</text>
           <!-- #ifdef H5 -->
-          <a v-if="link" :href="link" target="_blank" rel="noopener noreferrer" class="workspace-link mobile-action tms-primary-action" @click="launchExternal">
-            <MobileInlineLabel label="打开 Web TMS" icon="arrow-right" icon-position="end" />
+          <a v-if="link && !isOrder" :href="link" target="_blank" rel="noopener noreferrer" class="workspace-link mobile-action tms-primary-action" @click="launchExternal">
+            <MobileInlineLabel :label="'打开 ' + product" icon="arrow-right" icon-position="end" />
           </a>
           <!-- #endif -->
           <!-- #ifdef MP-WEIXIN -->
           <MobileAction v-if="link" class="tms-primary-action" @click="launchEmbedded">
-            <MobileInlineLabel :label="embedError ? '重试打开 Web TMS' : '打开 Web TMS'" icon="arrow-right" icon-position="end" />
+            <MobileInlineLabel :label="(embedError ? '重试打开' : '打开') + product" icon="arrow-right" icon-position="end" />
           </MobileAction>
           <!-- #endif -->
         </view>

@@ -4,7 +4,7 @@ import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { usePageTheme } from '@/composables/usePageTheme'
 import { usePageResource, useShipper } from '@/composables/useShipper'
-import { MASTER_DATA, SETTLEMENT, openWorkspace, workspace, type WorkspaceKey } from '@/utils/workspace'
+import { MASTER_DATA, SETTLEMENT, openWorkspace, workspace, workspaceProduct, type WorkspaceKey } from '@/utils/workspace'
 import MobileAccountOverview from '@mobile-core/components/MobileAccountOverview.vue'
 import { THEME_PRESETS } from '@mobile-core/theme'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
@@ -53,16 +53,17 @@ onShow(refresh)
 
 function settings() { uni.navigateTo({ url: '/pages/settings/index' }) }
 
+function localPage(key: WorkspaceKey) {
+  if (!auth.staff && (key === 'cargo' || key === 'address')) return '/pages/mine/saved?kind=' + key
+  if (!auth.staff && key === 'customerSettlement') return '/pages/mine/statements'
+  if (key === 'driverSettlement') return '/pages/mine/driver-settlement'
+  return ''
+}
+
 function openFeature(key: WorkspaceKey) {
-  if (!auth.staff && (key === 'cargo' || key === 'address')) {
-    uni.navigateTo({ url: `/pages/mine/saved?kind=${key}` })
-  } else if (!auth.staff && key === 'customerSettlement') {
-    uni.navigateTo({ url: '/pages/mine/statements' })
-  } else if (key === 'driverSettlement') {
-    uni.navigateTo({ url: '/pages/mine/driver-settlement' })
-  } else {
-    openWorkspace(key)
-  }
+  const url = localPage(key)
+  if (url) uni.navigateTo({ url })
+  else openWorkspace(key)
 }
 
 </script>
@@ -99,6 +100,7 @@ function openFeature(key: WorkspaceKey) {
               <MobileAction v-for="key in group.keys" :key="key" class="mobile-row mobile-business-account__row" @click="openFeature(key)">
                 <view class="mobile-row__icon" aria-hidden="true"><MobileIcon :name="workspace(key).icon" size="17px" /></view>
                 <text class="mobile-row__body mobile-row__label">{{ workspace(key).title }}</text>
+                <text v-if="!localPage(key)" class="mobile-row__detail mine-product" aria-hidden="true">{{ workspaceProduct(key) }}</text>
                 <MobileIcon class="mobile-row__chevron" name="chevron" size="14px" aria-hidden="true" />
               </MobileAction>
             </view>
@@ -115,5 +117,6 @@ function openFeature(key: WorkspaceKey) {
 </template>
 
 <style scoped>
+.mine-product { flex-shrink: 0; white-space: nowrap; }
 .mine-service-group { margin-top: var(--mobile-business-account-stack); }
 </style>

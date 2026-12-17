@@ -1,15 +1,21 @@
 <script setup lang="ts">
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
+// #ifndef H5
+import { onReachBottom } from '@dcloudio/uni-app'
+// #endif
 import { usePullDownRefresh } from '@mobile-core/pull-down-refresh'
 import { fetchDriverLedger, fetchReconciliationDrivers, STAFF_PAGE_SIZE, type DriverLedgerKind, type ReconciliationDriver } from '@/api/staff'
-import { usePageResource } from '@/composables/useShipper'
+import { useOffsetList } from '@mobile-core/offset-list'
+import { userMessage } from '@/api/supabase'
 import { usePageTheme } from '@/composables/usePageTheme'
 import { useAuthStore } from '@/stores/auth'
 import { openWorkspace } from '@/utils/workspace'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileEmptyState from '@mobile-core/components/MobileEmptyState.vue'
+import MobileListFooter from '@mobile-core/components/MobileListFooter.vue'
+import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import MobileSearch from '@mobile-core/components/MobileSearch.vue'
 import MobileSegmented from '@mobile-core/components/MobileSegmented.vue'
@@ -29,15 +35,12 @@ const auth = useAuthStore()
 const searchDraft = ref('')
 const keyword = ref('')
 const driver = ref<ReconciliationDriver>()
-const driverOffset = ref(0)
-const ledgerOffset = ref(0)
 const category = ref<DriverLedgerKind>('waybill')
 const visibleCategories = computed(() => categories.filter((item) => auth.demo || auth.staffButtons.includes(item.permission)))
 const categoryOptions = computed(() => visibleCategories.value.map(({ key, label }) => ({ value: key, label })))
 
-const drivers = usePageResource(async () => {
+const drivers = useOffsetList(async (offset) => {
   const query = keyword.value
-  const offset = driverOffset.value
   await auth.loadStaffAccess()
   if (!auth.permits('driverSettlement')) return { records: [], total: 0 }
   if (auth.demo) {
@@ -45,34 +48,38 @@ const drivers = usePageResource(async () => {
     return { records: rows, total: rows.length }
   }
   return auth.authenticated((token) => fetchReconciliationDrivers(token, query, offset))
-}, '司机资料加载失败，请重新加载。')
-const ledger = usePageResource(async () => {
+}, STAFF_PAGE_SIZE, (cause, more) => userMessage(cause, more ? '无法加载更多司机。' : '司机资料加载失败。'))
+const searchPending = computed(() => searchDraft.value.trim() !== keyword.value)
+watch(() => searchDraft.value.trim(), () => drivers.reset(), { flush: 'sync' })
+const ledger = useOffsetList(async (offset) => {
   const id = driver.value?.id
   if (!id) return { records: [], total: 0 }
   const kind = category.value
-  const offset = ledgerOffset.value
   if (auth.demo) {
     return kind === 'waybill' ? {
       total: 1, records: [{ id: 'demo-cost', number: 'FY-DEMO-001', occurredOn: '2026-11-14', amount: 85.5, note: '过路费', waybillNo: 'YD-DEMO-001-01' }]
     } : { records: [], total: 0 }
   }
   return auth.authenticated((token) => fetchDriverLedger(token, id, kind, offset))
-}, '费用流水加载失败，请重新加载。')
+}, STAFF_PAGE_SIZE, (cause, more) => userMessage(cause, more ? '无法加载更多费用记录。' : '费用流水加载失败。'))
 const activeResource = computed(() => driver.value ? ledger : drivers)
-const activeOffset = computed(() => driver.value ? ledgerOffset.value : driverOffset.value)
-const currentPage = computed(() => Math.floor(activeOffset.value / STAFF_PAGE_SIZE) + 1)
-const pageCount = computed(() => Math.ceil((activeResource.value.data.value?.total ?? 0) / STAFF_PAGE_SIZE))
-
-onShow(() => { if (auth.guard() && !driver.value) void drivers.load() })
-usePullDownRefresh(() => auth.guard() ? activeResource.value.load() : undefined, () => !activeResource.value.busy.value)
-
-function search() {
-  const next = searchDraft.value.trim()
-  if (drivers.busy.value && keyword.value === next && !driverOffset.value) return
-  keyword.value = next
-  driverOffset.value = 0
+onShow(() => { if (auth.guard() && !driver.value) void drivers.reload(true) })
+usePullDownRefresh(() => auth.guard() ? activeResource.value.reload(true) : undefined,
+  () => !searchPending.value && !activeResource.value.busy.value)
+watch(() => auth.session?.user.id, () => {
+  driver.value = undefined
   drivers.reset()
-  void drivers.load()
+  ledger.reset()
+}, { flush: 'sync' })
+// #ifndef H5
+onReachBottom(() => { if (!searchPending.value) void activeResource.value.append(true) })
+// #endif
+
+function search(next: string) {
+  if (drivers.busy.value && keyword.value === next) return
+  keyword.value = next
+  drivers.reset()
+  void drivers.reload()
 }
 
 function choose(row: ReconciliationDriver) {
@@ -98,20 +105,10 @@ async function confirmBack() {
 }
 
 function loadCategory(key: DriverLedgerKind) {
-  if (ledger.busy.value) return
   category.value = key
-  ledgerOffset.value = 0
-  void ledger.load()
+  ledger.reset()
+  void ledger.reload()
 }
-
-function paginate(step: -1 | 1) {
-  const next = currentPage.value + step
-  if (activeResource.value.busy.value || next < 1 || next > pageCount.value) return
-  const offset = driver.value ? ledgerOffset : driverOffset
-  offset.value = (next - 1) * STAFF_PAGE_SIZE
-  void activeResource.value.load()
-}
-
 </script>
 
 <template>
@@ -127,12 +124,13 @@ function paginate(step: -1 | 1) {
           <text class="mobile-group-title" role="heading" aria-level="2">选择司机</text>
           <MobileSearch
             v-model="searchDraft" name="driver-name" label="搜索司机姓名" placeholder="搜索司机姓名…"
-            @submit="search" @clear="search"
+            live liquid @search="search"
           />
         </view>
-        <TmsPageSkeleton v-if="drivers.busy.value || drivers.error.value" :error="drivers.error.value" @retry="drivers.load" />
-        <view v-else-if="drivers.data.value?.records.length" class="mobile-group">
-          <MobileAction v-for="row in drivers.data.value.records" :id="driverRowId(row.id)" :key="row.id" class="mobile-row" @click="choose(row)">
+        <MobileLoadError v-if="drivers.error.value && drivers.records.value.length" inline title="刷新未完成" :message="drivers.error.value" @retry="drivers.reload(true)" />
+        <TmsPageSkeleton v-if="searchPending || (!drivers.records.value.length && (drivers.busy.value || drivers.error.value))" :error="drivers.error.value" @retry="drivers.reload(true)" />
+        <view v-else-if="drivers.records.value.length" class="mobile-group">
+          <MobileAction v-for="row in drivers.records.value" :id="driverRowId(row.id)" :key="row.id" class="mobile-row" @click="choose(row)">
             <view class="mobile-row__icon"><MobileIcon name="user" size="17px" /></view>
             <text class="mobile-row__body mobile-row__label">{{ row.driver_name || '未命名司机' }}</text>
             <MobileIcon class="mobile-row__chevron" name="chevron" size="14px" />
@@ -163,13 +161,14 @@ function paginate(step: -1 | 1) {
         <MobileSegmented
           v-if="categoryOptions.length"
           :model-value="category" :options="categoryOptions" label="费用类型" :single-row="categoryOptions.length <= 3"
-          :disabled="ledger.busy.value" @update:model-value="loadCategory"
+          @update:model-value="loadCategory"
         />
         <text v-else class="shipper-copy">账号暂无费用查看权限。</text>
-        <TmsPageSkeleton v-if="ledger.busy.value || ledger.error.value" :error="ledger.error.value" @retry="ledger.load" />
+        <MobileLoadError v-if="ledger.error.value && ledger.records.value.length" inline title="刷新未完成" :message="ledger.error.value" @retry="ledger.reload(true)" />
+        <TmsPageSkeleton v-if="!ledger.records.value.length && (ledger.busy.value || ledger.error.value)" :error="ledger.error.value" @retry="ledger.reload(true)" />
         <template v-else-if="visibleCategories.length">
-          <view v-if="ledger.data.value?.records.length" class="mobile-group">
-            <view v-for="row in ledger.data.value.records" :key="row.id" class="mobile-row mobile-row--static mobile-row--stack-amount">
+          <view v-if="ledger.records.value.length" class="mobile-group">
+            <view v-for="row in ledger.records.value" :key="row.id" class="mobile-row mobile-row--static mobile-row--stack-amount">
               <view class="mobile-row__body">
                 <text class="mobile-row__label">{{ row.number || '费用记录' }}</text>
                 <text v-if="row.occurredOn || row.waybillNo || row.note" class="mobile-row__detail">
@@ -183,19 +182,14 @@ function paginate(step: -1 | 1) {
         </template>
       </template>
 
-      <view v-if="pageCount > 1" class="shipper-heading ledger-pagination" role="navigation" aria-label="结果分页">
-        <MobileAction
-          class="shipper-inline"
-          :disabled="activeResource.busy.value || currentPage <= 1"
-          @click="paginate(-1)"
-        >上一页</MobileAction>
-        <text class="shipper-copy" role="status">第 {{ currentPage }} / {{ pageCount }} 页</text>
-        <MobileAction
-          class="shipper-inline"
-          :disabled="activeResource.busy.value || currentPage >= pageCount"
-          @click="paginate(1)"
-        >下一页</MobileAction>
-      </view>
+      <MobileListFooter
+        v-if="activeResource.records.value.length && !searchPending" :key="driver?.id || 'drivers'"
+        :loading="activeResource.moreBusy.value" :error="activeResource.moreError.value"
+        :count="activeResource.records.value.length" :total="activeResource.total.value"
+        :can-load-more="activeResource.hasMore.value && !activeResource.busy.value && !activeResource.error.value"
+        :finished="!activeResource.hasMore.value && !activeResource.busy.value && !activeResource.error.value"
+        auto-load :auto-load-key="activeResource.autoKey.value" @more="activeResource.append"
+      />
       <view v-if="auth.permits('driverSettlement')" class="mobile-group">
         <MobileAction class="mobile-row" @click="openWorkspace('driverSettlement')">
           <view class="mobile-row__icon"><MobileIcon name="document" size="17px" /></view>
@@ -209,5 +203,4 @@ function paginate(step: -1 | 1) {
 
 <style scoped lang="scss">
 .ledger-change-driver { flex-shrink: 0; }
-.ledger-pagination { flex-wrap: wrap; }
 </style>

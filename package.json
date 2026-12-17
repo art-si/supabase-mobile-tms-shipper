@@ -10,13 +10,18 @@
     "build:mp-weixin": "mobile-pro uni build -p mp-weixin",
     "typecheck": "mobile-pro typecheck --noEmit --pretty false",
     "audit:h5": "node scripts/smoke-h5.mjs",
-    "postinstall": "mobile-pro design --link"
+    "postinstall": "mobile-pro design --link",
+    "build:x:web": "mobile-pro x build web",
+    "build:x:mp-weixin": "mobile-pro x build mp-weixin",
+    "build:x:app-android": "mobile-pro x build app-android",
+    "build:x:app-ios": "mobile-pro x build app-ios",
+    "build:x:app-harmony": "mobile-pro x build app-harmony"
   },
   "dependencies": {
-    "supabase-mobile-pro": "https://gitee.com/art-si/supabase-mobile-pro/repository/archive/fbb765cc41841110b15013ec55031d437fbf7262.tar.gz"
+    "supabase-mobile-pro": "https://gitee.com/art-si/supabase-mobile-pro/repository/archive/af78052178d70a7d4a99a427dc80a2c3cd07a5fe.tar.gz"
   },
-  "packageManager": "pnpm@11.9.0",
+  "packageManager": "pnpm@12.29.0",
   "engines": {
-    "node": ">=22.13.0"
+    "node": ">=24.0.0"
   }
 }

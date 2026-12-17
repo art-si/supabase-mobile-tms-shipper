@@ -229,7 +229,7 @@ function restoreDeleteFocus() {
       <template v-else>
         <view v-if="editing" class="card shipper-card shipper-stack">
           <view class="shipper-heading">
-            <text class="section-title">{{ id ? '编辑' : '新增' }}{{ isAddress ? '地址' : '货物' }}</text>
+            <text class="section-title" role="heading" aria-level="2">{{ id ? '编辑' : '新增' }}{{ isAddress ? '地址' : '货物' }}</text>
             <MobileAction class="shipper-inline" :disabled="saving" @click="cancelEditing">取消</MobileAction>
           </view>
           <MobileField
@@ -238,17 +238,19 @@ function restoreDeleteFocus() {
             :disabled="saving" :error="errors.title" :focus="focused === 'title'" required
           />
           <template v-if="isAddress">
-            <MobileField
-              v-model="contact.name" field="saved-name" label="联系人" placeholder="姓名…" :maxlength="60"
-              :disabled="saving" :error="errors.name" :focus="focused === 'name'" required
-            />
-            <MobileField
-              v-model="contact.phone" field="saved-phone" label="联系电话" inputmode="tel" placeholder="手机或座机…"
-              :maxlength="24" :disabled="saving" :error="errors.phone" :focus="focused === 'phone'" required
-            />
+            <view class="saved-contact">
+              <MobileField class="mobile-form-pair__cell"
+                v-model="contact.name" field="saved-name" label="联系人" placeholder="姓名…" :maxlength="60"
+                :disabled="saving" :error="errors.name" :focus="focused === 'name'" required
+              />
+              <MobileField class="mobile-form-pair__cell"
+                v-model="contact.phone" field="saved-phone" label="联系电话" inputmode="tel" placeholder="手机或座机…"
+                :maxlength="24" :disabled="saving" :error="errors.phone" :focus="focused === 'phone'" required
+              />
+            </view>
             <MobileField
               v-model="contact.address" field="saved-address" label="详细地址" placeholder="省市区、街道及门牌…"
-              :maxlength="240" :disabled="saving" :error="errors.address" :focus="focused === 'address'" multiline required
+              :maxlength="240" :disabled="saving" :error="errors.address" :focus="focused === 'address'" multiline :multiline-rows="2" :multiline-min-height="68" required
             />
           </template>
           <text v-if="editorError" class="shipper-error" role="alert">{{ editorError }}</text>
@@ -306,13 +308,17 @@ function restoreDeleteFocus() {
 </template>
 
 <style scoped lang="scss">
+@use '@mobile-core/styles/form';
+@use '@mobile-core/styles/native-layout';
+.saved-contact { @include form.field-grid; }
 .mobile-row.saved-add {
   color: var(--mobile-workspace-accent);
   font-size: var(--mobile-type-action);
   font-weight: var(--mobile-font-semibold);
 }
 .mobile-row.saved-item {
-  display: grid;
+  @include native-layout.grid-flow(row);
+  flex-wrap: wrap;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 4px 8px;
   padding-block: 4px;

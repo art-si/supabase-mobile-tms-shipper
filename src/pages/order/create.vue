@@ -5,6 +5,7 @@ import { onBackPress, onShow, onUnload } from '@dcloudio/uni-app'
 import { userMessage } from '@/api/supabase'
 import type { SavedItem, ShipmentContact, ShipmentDraft } from '@/api/types'
 import { isContactPhone, normalizeContact } from '@/utils/orders'
+import { openWorkspace } from '@/utils/workspace'
 import { clearShipmentDraft, rememberShipmentDraft, takeShipmentDraft, type ShipmentFormCargo } from '@/utils/shipment-draft'
 import { usePageTheme } from '@/composables/usePageTheme'
 import { usePageResource, useShipper } from '@/composables/useShipper'
@@ -82,7 +83,17 @@ let loadedDraftOwner: string | undefined
 let unloaded = false
 
 async function loadPage() {
-  if (!auth.guard() || auth.staff) return
+  if (!auth.guard()) return
+  // Old bookmarks must go through the same mobile TMS permission gate as the 发货 tab.
+  if (auth.staff) {
+    accessError.value = ''
+    try {
+      await openWorkspace('open', true)
+    } catch {
+      accessError.value = '暂时无法进入移动 TMS，请重试。'
+    }
+    return
+  }
   const isCurrent = accessRequests.start()
   const owner = draftOwner.value
   canCreate.value = null
@@ -302,9 +313,7 @@ async function submit() {
   <wd-config-provider :theme="'tms-' + theme.preset">
   <MobileWorkspace :container-class="['page shipper-page mobile-workspace--sticky-dock', themeName]">
     <MobileTopBar capsule="always" title="发货委托" :eyebrow="demo ? '演示模式' : undefined" show-back :confirm-back="confirmBack" />
-    <view v-if="auth.staff" class="shipper-content">
-      <text class="shipper-copy">请从发货入口进入 Web TMS 开单。</text>
-    </view>
+    <TmsPageSkeleton v-if="auth.staff" label="正在进入移动 TMS…" :error="accessError" @retry="loadPage" />
     <view v-else-if="canCreate === false" class="shipper-content">
       <MobileEmptyState class="shipper-card" icon="waybill" title="当前账号可查询订单"
         description="提交发货委托请联系服务商配置开单归属人。已有订单、回单与对账仍可查看。" />
@@ -320,12 +329,11 @@ async function submit() {
         <view class="mobile-inline-pair__icon"><MobileIcon name="check" size="16px" /></view>
         <text>已恢复上次未提交的发货内容。</text>
       </view>
-      <text class="shipment-required shipper-copy"><text aria-hidden="true">*</text> 为必填项</text>
       <view v-if="presetsLoading || presetError" class="shipper-heading shipment-notice">
         <text class="shipper-copy" role="status">{{ presetsLoading ? '正在加载常用资料…' : '常用资料暂时无法加载，仍可手动填写。' }}</text>
         <MobileAction v-if="presetError" class="shipper-inline" :disabled="presetsLoading" @click="loadSavedItems">重试</MobileAction>
       </view>
-      <view v-for="side in sides" :key="side.id" class="shipment-group">
+      <view v-for="side in sides" :key="side.id" class="shipper-card shipment-group">
         <view class="shipper-heading shipment-group__header">
           <view class="mobile-inline-pair shipment-group__heading">
             <MobileIcon :name="side.icon" size="18px" align-to-label />
@@ -336,7 +344,7 @@ async function submit() {
             placeholder="常用地址" :disabled="saving" compact @select="fillAddress(side.id, $event)"
           />
         </view>
-        <view class="shipper-card shipment-section">
+        <view class="shipment-section">
           <MobileField :field="`${side.id}-station`" :label="`${side.label}站点`" :error="errors[`${side.id}-station`]" required>
             <MobileSelect
               v-model="stationIds[side.id]" :field="`${side.id}-station`" :options="stationOptions"
@@ -344,12 +352,12 @@ async function submit() {
             />
           </MobileField>
           <view class="shipment-fields">
-            <MobileField
+            <MobileField class="mobile-form-pair__cell"
               v-model="contacts[side.id].name" :field="`${side.id}-name`" label="联系人" :input-label="`${side.label}联系人`"
               placeholder="姓名…" :maxlength="60" :error="errors[`${side.id}-name`]"
               :focus="focused === `${side.id}-name`" :disabled="saving" required
             />
-            <MobileField
+            <MobileField class="mobile-form-pair__cell"
               v-model="contacts[side.id].phone" :field="`${side.id}-phone`" label="联系电话" :input-label="`${side.label}联系电话`"
               placeholder="手机或座机…" :maxlength="24" inputmode="tel" :error="errors[`${side.id}-phone`]"
               :focus="focused === `${side.id}-phone`" :disabled="saving" required
@@ -358,30 +366,34 @@ async function submit() {
           <MobileField
             v-model="contacts[side.id].address" :field="`${side.id}-address`" label="详细地址" :input-label="`${side.label}详细地址`"
             placeholder="省市区、街道及门牌…" :maxlength="240" :error="errors[`${side.id}-address`]"
-            :focus="focused === `${side.id}-address`" :disabled="saving" multiline required
+            :focus="focused === `${side.id}-address`" :disabled="saving" multiline :multiline-rows="2" :multiline-min-height="68" required
           />
         </view>
       </view>
 
-      <view class="shipment-group">
+      <view class="shipper-card shipment-group">
         <view class="shipper-heading shipment-group__header">
           <view class="mobile-inline-pair shipment-group__heading">
             <MobileIcon name="box" size="18px" align-to-label />
             <text class="mobile-inline-pair__label section-title" role="heading" aria-level="2">货物明细</text>
           </view>
-          <text class="shipper-copy shipment-count" role="status">{{ lines.length }} 种货物</text>
+          <MobileSelect
+            v-if="lines.length === 1 && cargoChoices.length" :options="cargoChoices" label="选用常用货物"
+            placeholder="常用货物" :disabled="saving" compact @select="fillCargo(lines[0], $event)"
+          />
+          <text v-else class="shipper-copy shipment-count" role="status">{{ lines.length }} 种货物</text>
         </view>
-        <view class="shipper-card shipment-section shipment-section--cargo">
-          <view v-for="(line, index) in lines" :key="line.id" class="shipment-cargo">
-            <view v-if="lines.length > 1 || cargoChoices.length" class="shipment-cargo__header">
-              <text v-if="lines.length > 1" class="shipment-cargo__label">货物 {{ index + 1 }}</text>
+        <view class="shipment-section shipment-section--cargo">
+          <view v-for="(line, index) in lines" :key="line.id" class="shipment-cargo" :class="{ 'shipment-cargo--divided': index > 0 }">
+            <view v-if="lines.length > 1" class="shipment-cargo__header">
+              <text class="shipment-cargo__label">货物 {{ index + 1 }}</text>
               <view class="shipment-cargo__tools">
                 <MobileSelect
                   v-if="cargoChoices.length" :options="cargoChoices" label="选用常用货物" placeholder="常用货物"
                   :disabled="saving" compact @select="fillCargo(line, $event)"
                 />
                 <MobileAction
-                  v-if="lines.length > 1" :id="`cargo-${line.id}-remove`"
+                  :id="`cargo-${line.id}-remove`"
                   class="shipper-inline shipment-remove" :aria-label="`移除货物 ${index + 1}`"
                   :disabled="saving" @click="requestRemoval(line, index)"
                 >移除</MobileAction>
@@ -393,16 +405,16 @@ async function submit() {
             />
             <view class="shipment-fields shipment-fields--measurements">
               <MobileField
-                v-model="line.quantity" :field="`cargo-${line.id}-quantity`" class="shipment-quantity" label="件数" placeholder="例如 10…"
+                v-model="line.quantity" :field="`cargo-${line.id}-quantity`" class="shipment-quantity mobile-form-pair__full" label="件数" placeholder="例如 10…"
                 :maxlength="7" inputmode="numeric" :error="errors[`cargo-${line.id}-quantity`]"
                 :focus="focused === `cargo-${line.id}-quantity`" :disabled="saving" required
               />
-              <MobileField
+              <MobileField class="mobile-form-pair__cell"
                 v-model="line.weightKg" :field="`cargo-${line.id}-weightKg`" label="总重（kg）" placeholder="选填"
                 :maxlength="12" inputmode="decimal" :error="errors[`cargo-${line.id}-weightKg`]"
                 :focus="focused === `cargo-${line.id}-weightKg`" :disabled="saving"
               />
-              <MobileField
+              <MobileField class="mobile-form-pair__cell"
                 v-model="line.volumeM3" :field="`cargo-${line.id}-volumeM3`" label="总体积（m³）" placeholder="选填"
                 :maxlength="12" inputmode="decimal" :error="errors[`cargo-${line.id}-volumeM3`]"
                 :focus="focused === `cargo-${line.id}-volumeM3`" :disabled="saving"
@@ -457,7 +469,7 @@ async function submit() {
 
 <style scoped lang="scss">
 @use '@mobile-core/styles/form';
-.shipment-form { gap: var(--mobile-space-4); padding-bottom: var(--mobile-space-6); }
+.shipment-form { gap: var(--mobile-space-3); padding-bottom: var(--mobile-space-6); }
 .shipment-recovery {
   --mobile-inline-pair-gap: var(--mobile-space-2);
   padding: 12px 16px;
@@ -467,7 +479,6 @@ async function submit() {
   font-size: var(--mobile-type-name);
   line-height: 1.5;
 }
-.shipment-required text { color: var(--tms-red-strong); }
 .shipment-notice {
   padding: 0 12px;
   border: 1px solid var(--mobile-workspace-line);
@@ -476,19 +487,19 @@ async function submit() {
 }
 
 .shipment-group { display: grid; min-width: 0; gap: var(--mobile-space-2); }
-.shipment-group__header { min-height: var(--mobile-touch-min); padding-inline: 4px 0; }
+.shipment-group__header { min-height: var(--mobile-space-6); }
 .shipment-group__heading {
   --mobile-inline-pair-gap: var(--mobile-space-2);
   color: var(--mobile-workspace-accent);
 }
 
 .shipment-section,
-.shipment-cargo { display: grid; min-width: 0; gap: var(--mobile-space-4); }
+.shipment-cargo { display: grid; min-width: 0; gap: var(--mobile-space-3); }
 .shipment-count { font-variant-numeric: tabular-nums; }
 .shipment-fields { @include form.field-grid; }
 .shipment-quantity { grid-column: 1 / -1; }
 
-.shipment-cargo + .shipment-cargo { padding-top: var(--mobile-space-4); border-top: 1px solid var(--mobile-workspace-line); }
+.shipment-cargo--divided { padding-top: var(--mobile-space-4); border-top: 1px solid var(--mobile-workspace-line); }
 .shipment-cargo__header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 .shipment-cargo__label { color: var(--mobile-workspace-muted); font-size: var(--mobile-type-name); font-weight: var(--mobile-font-semibold); }
 .shipment-cargo__tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mobile-space-2); }
@@ -500,9 +511,11 @@ async function submit() {
 }
 .shipment-remove { min-width: var(--mobile-touch-min); color: var(--tms-red-strong); }
 
+/* #ifndef APP && VUE3-VAPOR */
 @media (min-width: 420px) {
   .shipment-fields--measurements { @include form.field-grid($columns: 3, $min-width: 110px); }
   .shipment-quantity { grid-column: auto; }
 }
+/* #endif */
 
 </style>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { staticAsset } from '@mobile-core/static-asset'
 import { computed } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
@@ -13,7 +14,7 @@ import { demoEnabled, hasSupabaseConfig, userMessage } from '@/api/supabase'
 
 const auth = useAuthStore()
 const { theme, themeName } = usePageTheme()
-const mark = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/') + 'static/favicon.svg'
+const mark = staticAsset('favicon.svg')
 const backdrop = computed(() => 'data:image/svg+xml;charset=utf-8,' +
   encodeURIComponent(parcelRoute.replaceAll('currentColor', theme.mapColor)))
 const brand = {
@@ -24,7 +25,7 @@ const brand = {
 }
 
 function goHome() {
-  uni.reLaunch({ url: '/pages/home/index' })
+  uni.reLaunch({ url: auth.staff ? '/pages/order/index' : '/pages/home/index' })
 }
 
 onShow(() => {

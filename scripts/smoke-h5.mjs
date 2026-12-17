@@ -1,11 +1,25 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
+import { isAbsolute, relative, resolve } from 'node:path'
 import { chromium } from 'playwright'
 
 const origin = process.env.TMS_SMOKE_URL || 'http://localhost:5186/'
 const browser = await chromium.launch({ channel: process.env.TMS_SMOKE_BROWSER || 'chrome' })
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 const page = await context.newPage()
+const builtApp = process.env.TMS_SMOKE_BUILD
+if (builtApp) {
+  const root = resolve(builtApp)
+  await context.route('**/*', route => route.abort())
+  await context.route('https://tongji-collector.dcloud.net.cn/WebTrack.gif*', route => route.fulfill({ status: 204 }))
+  await context.route(url => url.origin === new URL(origin).origin, route => {
+    const path = new URL(route.request().url()).pathname
+    const file = resolve(root, '.' + (path === '/' ? '/index.html' : decodeURIComponent(path)))
+    const relativePath = relative(root, file)
+    if (isAbsolute(relativePath) || relativePath.startsWith('..')) return route.fulfill({ status: 404 })
+    return route.fulfill({ path: file })
+  })
+}
 const errors = []
 page.on('pageerror', (error) => errors.push(error.message))
 
@@ -100,16 +114,8 @@ try {
 
   await tab('运单').click()
   assert.equal(await tab('运单').getAttribute('aria-current'), 'page')
-  for (const [action, instruction] of [
-    ['配载', '在待配载列表选择运输单，再点「配载调度」。'],
-    ['合单', '勾选允许合单的多张运输单，再点「合单配载」。'],
-    ['拆单', '选择原始运输单，点「拆单配载」并填各批货量。']
-  ]) {
-    await button(action).click()
-    await text(instruction).waitFor()
-    assert.match(await page.getByRole('link', { name: /打开 Web TMS/ }).getAttribute('href'), /#\/tms\/waybill-management\/pending$/)
-    await button('返回上一页').click()
-  }
+  assert.equal(await text('调度快捷操作').count(), 0)
+  assert.equal(await page.getByRole('link', { name: /打开 Web TMS/ }).count(), 0)
   const filters = page.getByRole('group', { name: '订单状态' }).getByRole('button')
   await filters.first().waitFor()
   assert.equal(await filters.count(), 5)
@@ -127,7 +133,7 @@ try {
   assert.equal(await button('履约中').getAttribute('aria-pressed'), 'true')
   await text('部分签收').waitFor()
   await page.locator('.order-search input').fill('没有这张订单')
-  await button('搜索').click()
+  assert.equal(await button('搜索').count(), 0)
   await text('没有符合条件的订单').waitFor()
   await page.screenshot({ path: 'artifacts/shipper-orders-empty.png' })
   await button('清除搜索').click()
@@ -143,7 +149,8 @@ try {
   const unreadFilter = page.getByRole('button', { name: /仅未读/ })
   await unreadFilter.click()
   assert.equal(await unreadFilter.getAttribute('aria-pressed'), 'true')
-  await unreadFilter.click()
+  await button('全部消息').click()
+  assert.equal(await unreadFilter.getAttribute('aria-pressed'), 'false')
   await text('运输动态 · 部分签收').waitFor()
   await page.screenshot({ path: 'artifacts/shipper-messages.png' })
   await text('运输动态 · 部分签收').click()
@@ -154,7 +161,7 @@ try {
   await receipt.scrollIntoViewIfNeeded()
   const imageSource = await receipt.locator('uni-image img').getAttribute('src')
   assert.match(imageSource, /receipt\.png$/)
-  assert.ok((await page.request.get(new URL(imageSource, origin).href)).ok())
+  await page.waitForFunction(src => [...document.images].some(img => img.getAttribute('src') === src && img.naturalWidth > 0), imageSource)
   await receipt.click()
   const preview = page.getByRole('dialog', { name: '预览回单' })
   await preview.waitFor()
@@ -178,7 +185,8 @@ try {
     ['运单费用', '/fms/settlement/waybill-cost']
   ]) {
     await button(action).click()
-    const link = page.getByRole('link', { name: /打开 Web TMS/ })
+    const expectedProduct = 'Web ' + target.split('/')[1].toUpperCase()
+    const link = page.getByRole('link', { name: '打开 ' + expectedProduct, exact: true })
     await link.waitFor()
     assert.ok((await link.getAttribute('href')).endsWith(`#${target}`), action)
     if (action === '司机管理') await page.screenshot({ path: 'artifacts/shipper-workspace.png' })
@@ -215,11 +223,11 @@ try {
   await button('司机对账').click()
   const driverSearch = page.getByRole('searchbox', { name: '搜索司机姓名' })
   await driverSearch.fill('不存在的司机')
-  await button('搜索').click()
+  assert.equal(await button('搜索').count(), 0)
   await text('没有符合条件的司机').waitFor()
   await button('清除搜索').click()
   await driverSearch.fill('演示')
-  await button('搜索').click()
+  assert.equal(await button('搜索').count(), 0)
   await button('演示司机').click()
   await page.getByRole('heading', { name: '司机费用流水' }).waitFor()
   await text('¥85.50').waitFor()
@@ -314,7 +322,8 @@ try {
   await page.setViewportSize({ width: 390, height: 844 })
   await button('返回上一页').click()
 
-  await button('发货').click()
+  await tab('首页').click()
+  await button('我要发货').click()
   await page.getByRole('button', { name: /^添加运输备注/ }).click()
   await waitForFieldFocus('shipment-remark')
   await field('shipment-remark').fill('草稿保留验证')
@@ -324,11 +333,12 @@ try {
   await waitForFieldValue('shipment-remark', '草稿保留验证')
   await button('返回上一页').click()
   await discard.getByRole('button', { name: '离开' }).click()
-  await text('基础数据').waitFor()
+  await text('订单概览').waitFor()
 
   await tab('运单').click()
   await text('全部订单').waitFor()
-  await button('发货').click()
+  await tab('首页').click()
+  await button('我要发货').click()
   await text('发货信息').waitFor()
   await button('提交发货委托').press('Enter')
   await text('请选择发货站点。').waitFor()
@@ -389,6 +399,8 @@ try {
   await noOverflow()
   await button('返回上一页').focus()
   await page.keyboard.press('Enter')
+  await text('订单概览').waitFor()
+  await tab('运单').click()
   await page.getByRole('heading', { name: '运单' }).waitFor()
   await page.locator('.order-card').filter({ hasText: '测试托盘' }).waitFor()
   await tab('我的').click()
@@ -436,7 +448,7 @@ try {
   await filterPending.waitFor({ state: 'hidden' })
 
   await openDirect('/pages/workspace/index?key=driver')
-  const workspaceLink = direct.getByRole('link', { name: '打开 Web TMS' })
+  const workspaceLink = direct.getByRole('link', { name: /^打开 Web (TMS|VMS|FMS)$/ })
   await workspaceLink.waitFor()
   await replaceQuery('/pages/workspace/index?key=vehicle')
   await direct.getByRole('heading', { name: '车辆管理' }).waitFor()

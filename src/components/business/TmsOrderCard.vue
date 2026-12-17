@@ -22,11 +22,14 @@ defineProps<{ order: OrderSummary }>()
       <MobileRoute :origin="order.origin || '发货地待确认'" :destination="order.destination || '收货地待确认'" />
       <MobileIcon class="order-card__chevron" name="chevron" size="14px" aria-hidden="true" />
     </view>
-    <MobileRouteMeta class="order-card__foot">
-      <text class="order-card__cargo-name">{{ order.cargoName || '货物' }}</text>
-      <text v-if="order.cargoUnit" class="order-card__quantity">{{ order.cargoQuantity }} {{ order.cargoUnit }}</text>
-      <text class="order-card__time">{{ formatTime(order.createdAt) }}</text>
-    </MobileRouteMeta>
+    <MobileRouteMeta
+      class="order-card__foot"
+      :items="[
+        order.cargoName || '货物',
+        order.cargoUnit ? order.cargoQuantity + ' ' + order.cargoUnit : '',
+        formatTime(order.createdAt)
+      ].filter(Boolean)"
+    />
   </MobileAction>
 </template>
 
