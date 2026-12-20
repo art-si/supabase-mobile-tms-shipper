@@ -2,6 +2,7 @@
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
+import { usePullDownRefresh } from '@mobile-core/pull-down-refresh'
 import { usePageTheme } from '@/composables/usePageTheme'
 import { usePageResource, useShipper } from '@/composables/useShipper'
 import { MASTER_DATA, SETTLEMENT, openWorkspace, workspace, workspaceProduct, type WorkspaceKey } from '@/utils/workspace'
@@ -25,7 +26,7 @@ const logoutLabel = computed(() => demo.value ? '退出演示' : '退出登录')
 const canBindWechatPhone = computed(() => isWechatPhoneLoginEnabled && hasSupabaseConfig && !demo.value &&
   Boolean(auth.session?.access_token && auth.session.user?.id))
 const bindWechatPhone = (code: string) => auth.bindWechatPhone(code)
-const { data, error, load } = usePageResource(async () => {
+const { data, error, busy, load } = usePageResource(async () => {
   if (!auth.staff) return profile()
   await auth.loadStaffAccess()
   return { displayName: 'TMS 业务账号', customerName: '', tenantName: '' }
@@ -48,8 +49,9 @@ const groups = computed(() => [
   { title: '基础数据', keys: auth.staff || demo.value ? MASTER_DATA.filter((key) => auth.permits(key)) : ['cargo', 'address'] as WorkspaceKey[] },
   { title: '业务结算', keys: auth.staff || demo.value ? SETTLEMENT.filter((key) => auth.permits(key)) : ['customerSettlement'] as WorkspaceKey[] }
 ].filter((item) => item.keys.length))
-function refresh() { if (auth.guard()) void load() }
+function refresh() { if (auth.guard()) return load() }
 onShow(refresh)
+usePullDownRefresh(refresh, () => !busy.value && !logoutOpen.value)
 
 function settings() { uni.navigateTo({ url: '/pages/settings/index' }) }
 
@@ -69,7 +71,7 @@ function openFeature(key: WorkspaceKey) {
 </script>
 
 <template>
-  <MobileWorkspace :container-class="['page shipper-page mobile-page mobile-business-account', themeName]">
+  <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page shipper-page mobile-page mobile-business-account', themeName]">
     <MobileTopBar capsule="always" title="我的" :eyebrow="demo ? '演示模式' : undefined" />
     <view class="shipper-content shipper-content--tabbed" role="main">
       <MobileAccountOverview

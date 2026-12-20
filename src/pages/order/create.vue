@@ -18,7 +18,7 @@ import MobileField from '@mobile-core/components/MobileField.vue'
 import MobileSelect from '@mobile-core/components/MobileSelect.vue'
 import MobileTopBar from '@mobile-core/components/MobileTopBar.vue'
 import TmsPageSkeleton from '@mobile-core/components/TmsPageSkeleton.vue'
-import { revealControl } from '@mobile-core/form-focus'
+import { revealControl, revealField, usePageFieldKeyboard } from '@mobile-core/form-focus'
 import { createLatestRequest } from '@mobile-core/latest-request'
 
 const { theme, themeName } = usePageTheme()
@@ -47,6 +47,7 @@ const lines = ref([blankLine()])
 const remark = ref('')
 const remarkOpen = ref(false)
 const focused = ref('')
+const { adjustPosition, keyboardInset, fieldKeyboard } = usePageFieldKeyboard(() => canCreate.value === true, { dockId: 'shipment-actions' })
 const fieldsToValidate = ref<string[]>([])
 const errors = computed<Record<string, string>>(() => {
   if (!fieldsToValidate.value.length) return {}
@@ -277,7 +278,7 @@ async function submit() {
     focused.value = ''
     await nextTick()
     focused.value = first
-    await revealControl(first)
+    await revealField(first)
     return
   }
 
@@ -311,8 +312,8 @@ async function submit() {
 
 <template>
   <wd-config-provider :theme="'tms-' + theme.preset">
-  <MobileWorkspace :container-class="['page shipper-page mobile-workspace--sticky-dock', themeName]">
-    <MobileTopBar capsule="always" title="发货委托" :eyebrow="demo ? '演示模式' : undefined" show-back :confirm-back="confirmBack" />
+  <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page shipper-page mobile-workspace--sticky-dock', themeName]">
+    <MobileTopBar capsule="always" title="发货委托" :eyebrow="demo ? '演示模式' : undefined" show-back guard-system-back :confirm-back="confirmBack" />
     <TmsPageSkeleton v-if="auth.staff" label="正在进入移动 TMS…" :error="accessError" @retry="loadPage" />
     <view v-else-if="canCreate === false" class="shipper-content">
       <MobileEmptyState class="shipper-card" icon="waybill" title="当前账号可查询订单"
@@ -324,7 +325,7 @@ async function submit() {
       <MobileEmptyState class="shipper-card" icon="location" title="暂无可用站点"
         description="请联系服务商启用可用站点。" />
     </view>
-    <view v-else class="shipper-content shipment-form" role="main">
+    <view v-else class="shipper-content shipper-content--docked shipment-form" role="main">
       <view v-if="draftRecovered" class="shipment-recovery mobile-inline-pair mobile-inline-pair--start" role="status">
         <view class="mobile-inline-pair__icon"><MobileIcon name="check" size="16px" /></view>
         <text>已恢复上次未提交的发货内容。</text>
@@ -337,7 +338,7 @@ async function submit() {
         <view class="shipper-heading shipment-group__header">
           <view class="mobile-inline-pair shipment-group__heading">
             <MobileIcon :name="side.icon" size="18px" align-to-label />
-            <text class="mobile-inline-pair__label section-title" role="heading" aria-level="2">{{ side.label }}信息</text>
+            <text class="mobile-inline-pair__label section-title shipment-group__title" role="heading" aria-level="2">{{ side.label }}信息</text>
           </view>
           <MobileSelect
             v-if="addressChoices.length" :options="addressChoices" :label="`${side.label}使用常用地址`"
@@ -348,24 +349,27 @@ async function submit() {
           <MobileField :field="`${side.id}-station`" :label="`${side.label}站点`" :error="errors[`${side.id}-station`]" required>
             <MobileSelect
               v-model="stationIds[side.id]" :field="`${side.id}-station`" :options="stationOptions"
-              :label="`${side.label}站点`" placeholder="选择站点…" :disabled="saving"
+              :label="`${side.label}站点`" :placeholder="`选择${side.label}站点`" :disabled="saving"
             />
           </MobileField>
           <view class="shipment-fields">
             <MobileField class="mobile-form-pair__cell"
               v-model="contacts[side.id].name" :field="`${side.id}-name`" label="联系人" :input-label="`${side.label}联系人`"
-              placeholder="姓名…" :maxlength="60" :error="errors[`${side.id}-name`]"
+              :adjust-position="adjustPosition" @keyboard="fieldKeyboard($event, `${side.id}-name`)"
+              placeholder="姓名" :maxlength="60" :error="errors[`${side.id}-name`]"
               :focus="focused === `${side.id}-name`" :disabled="saving" required
             />
             <MobileField class="mobile-form-pair__cell"
               v-model="contacts[side.id].phone" :field="`${side.id}-phone`" label="联系电话" :input-label="`${side.label}联系电话`"
-              placeholder="手机或座机…" :maxlength="24" inputmode="tel" :error="errors[`${side.id}-phone`]"
+              :adjust-position="adjustPosition" @keyboard="fieldKeyboard($event, `${side.id}-phone`)"
+              placeholder="手机或座机" :maxlength="24" inputmode="tel" :error="errors[`${side.id}-phone`]"
               :focus="focused === `${side.id}-phone`" :disabled="saving" required
             />
           </view>
           <MobileField
             v-model="contacts[side.id].address" :field="`${side.id}-address`" label="详细地址" :input-label="`${side.label}详细地址`"
-            placeholder="省市区、街道及门牌…" :maxlength="240" :error="errors[`${side.id}-address`]"
+            :adjust-position="adjustPosition" @keyboard="fieldKeyboard($event, `${side.id}-address`)"
+            placeholder="省市区、街道及门牌号" :maxlength="240" :error="errors[`${side.id}-address`]"
             :focus="focused === `${side.id}-address`" :disabled="saving" multiline :multiline-rows="2" :multiline-min-height="68" required
           />
         </view>
@@ -375,7 +379,7 @@ async function submit() {
         <view class="shipper-heading shipment-group__header">
           <view class="mobile-inline-pair shipment-group__heading">
             <MobileIcon name="box" size="18px" align-to-label />
-            <text class="mobile-inline-pair__label section-title" role="heading" aria-level="2">货物明细</text>
+            <text class="mobile-inline-pair__label section-title shipment-group__title" role="heading" aria-level="2">货物明细</text>
           </view>
           <MobileSelect
             v-if="lines.length === 1 && cargoChoices.length" :options="cargoChoices" label="选用常用货物"
@@ -400,22 +404,26 @@ async function submit() {
               </view>
             </view>
             <MobileField
-              v-model="line.name" :field="`cargo-${line.id}-name`" label="货物名称" placeholder="例如包装纸箱…"
+              v-model="line.name" :field="`cargo-${line.id}-name`" label="货物名称" placeholder="例如包装纸箱"
+              :adjust-position="adjustPosition" @keyboard="fieldKeyboard($event, `cargo-${line.id}-name`)"
               :maxlength="120" :error="errors[`cargo-${line.id}-name`]" :focus="focused === `cargo-${line.id}-name`" :disabled="saving" required
             />
             <view class="shipment-fields shipment-fields--measurements">
               <MobileField
-                v-model="line.quantity" :field="`cargo-${line.id}-quantity`" class="shipment-quantity mobile-form-pair__full" label="件数" placeholder="例如 10…"
+                v-model="line.quantity" :field="`cargo-${line.id}-quantity`" class="shipment-quantity mobile-form-pair__full" label="件数" placeholder="例如 10"
+                :adjust-position="adjustPosition" @keyboard="fieldKeyboard($event, `cargo-${line.id}-quantity`)"
                 :maxlength="7" inputmode="numeric" :error="errors[`cargo-${line.id}-quantity`]"
                 :focus="focused === `cargo-${line.id}-quantity`" :disabled="saving" required
               />
               <MobileField class="mobile-form-pair__cell"
                 v-model="line.weightKg" :field="`cargo-${line.id}-weightKg`" label="总重（kg）" placeholder="选填"
+                :adjust-position="adjustPosition" @keyboard="fieldKeyboard($event, `cargo-${line.id}-weightKg`)"
                 :maxlength="12" inputmode="decimal" :error="errors[`cargo-${line.id}-weightKg`]"
                 :focus="focused === `cargo-${line.id}-weightKg`" :disabled="saving"
               />
               <MobileField class="mobile-form-pair__cell"
                 v-model="line.volumeM3" :field="`cargo-${line.id}-volumeM3`" label="总体积（m³）" placeholder="选填"
+                :adjust-position="adjustPosition" @keyboard="fieldKeyboard($event, `cargo-${line.id}-volumeM3`)"
                 :maxlength="12" inputmode="decimal" :error="errors[`cargo-${line.id}-volumeM3`]"
                 :focus="focused === `cargo-${line.id}-volumeM3`" :disabled="saving"
               />
@@ -434,6 +442,7 @@ async function submit() {
       <view v-if="remarkOpen" class="shipper-card">
         <MobileField
           v-model="remark" field="shipment-remark" label="运输备注" placeholder="选填，注明取货时间或装卸要求…"
+          :adjust-position="adjustPosition" @keyboard="fieldKeyboard($event, 'shipment-remark')"
           :maxlength="500" :disabled="saving" multiline
         />
       </view>
@@ -448,7 +457,12 @@ async function submit() {
         </MobileAction>
       </view>
     </view>
-    <view v-if="!auth.staff && canCreate && stationOptions?.length" class="mobile-dock mobile-dock--sticky" aria-label="发货委托操作">
+    <!-- #ifdef APP-HARMONY && VUE3-VAPOR -->
+    <view v-if="keyboardInset" :style="{ height: keyboardInset + 'px' }" aria-hidden="true" />
+    <!-- #endif -->
+    <view v-if="!auth.staff && canCreate && stationOptions?.length" id="shipment-actions"
+      class="mobile-dock mobile-dock--sticky" aria-label="发货委托操作"
+      :style="keyboardInset ? { bottom: keyboardInset + 'px' } : undefined">
       <text v-if="submitError" id="submit-error" class="mobile-dock__note mobile-dock__note--error" role="alert">{{ submitError }}</text>
       <MobileAction class="tms-primary-action mobile-dock__action" :aria-busy="saving" :disabled="saving" @click="submit">
         {{ saving ? '正在提交…' : '提交发货委托' }}
@@ -469,7 +483,10 @@ async function submit() {
 
 <style scoped lang="scss">
 @use '@mobile-core/styles/form';
-.shipment-form { gap: var(--mobile-space-3); padding-bottom: var(--mobile-space-6); }
+.shipment-form { gap: var(--mobile-space-3); }
+/* #ifndef APP && VUE3-VAPOR */
+.shipment-form { padding-bottom: var(--mobile-space-6); }
+/* #endif */
 .shipment-recovery {
   --mobile-inline-pair-gap: var(--mobile-space-2);
   padding: 12px 16px;
@@ -500,7 +517,7 @@ async function submit() {
 .shipment-quantity { grid-column: 1 / -1; }
 
 .shipment-cargo--divided { padding-top: var(--mobile-space-4); border-top: 1px solid var(--mobile-workspace-line); }
-.shipment-cargo__header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.shipment-cargo__header { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; }
 .shipment-cargo__label { color: var(--mobile-workspace-muted); font-size: var(--mobile-type-name); font-weight: var(--mobile-font-semibold); }
 .shipment-cargo__tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mobile-space-2); }
 .shipment-add {
@@ -518,4 +535,15 @@ async function submit() {
 }
 /* #endif */
 
+
+/* #ifndef APP && VUE3-VAPOR */
+.shipment-cargo__header { gap: 4px 8px; }
+/* #endif */
+/* #ifdef APP && VUE3-VAPOR */
+.shipment-group { margin-bottom: 12px; }
+.shipment-group__title { margin-left: 8px; }
+.shipment-group__header, .shipment-cargo__header, .shipment-cargo, .shipment-quantity { margin-bottom: 8px; }
+.shipment-fields { margin-top: 10px; }
+.shipment-remove { margin-left: 8px; }
+/* #endif */
 </style>

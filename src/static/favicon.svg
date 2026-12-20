@@ -1,12 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="TMS 货主端">
   <defs>
-    <linearGradient id="brand" x1="0" y1="0" x2="1" y2="1">
-      <stop stop-color="#127464" />
-      <stop offset="1" stop-color="#139e84" />
+    <linearGradient id="jade" x1="0" y1="0" x2=".9" y2="1">
+      <stop stop-color="#099a86"/>
+      <stop offset="1" stop-color="#00665e"/>
     </linearGradient>
   </defs>
-  <rect x="13" y="12" width="37" height="37" rx="10" transform="rotate(45 31.5 30.5)" fill="url(#brand)" />
-  <circle cx="31" cy="31" r="4" fill="#fff" />
-  <circle cx="53" cy="28" r="5" fill="#f59e0b" />
-  <circle cx="47" cy="46" r="3" fill="#f59e0b" />
+  <rect width="64" height="64" fill="url(#jade)"/>
+  <g fill="#fff" stroke="#fff" stroke-linejoin="round" stroke-width=".8">
+    <path d="M14.4 21.5 32 12.7 39 16.2 21.4 25Z M25 26.8 42.6 18 49.6 21.5 32 30.3Z"/>
+    <path d="M13.6 24.5 20 27.7V35L24 37V29.7L30.5 33V51L13.6 42.4Z"/>
+    <path d="M33.5 33 50.4 24.5V42.4L33.5 51Z" fill="#c3fbf2" stroke="#c3fbf2"/>
+  </g>
+  <path d="M38 40 46 36" fill="none" stroke="#00776a" stroke-width="2.8" stroke-linecap="round"/>
 </svg>

@@ -23,7 +23,7 @@ import { createLatestRequest } from '@mobile-core/latest-request'
 import { mergePageRows } from '@mobile-core/list-rows'
 import { watchMobilePageQuery } from '@mobile-core/watchMobilePageQuery'
 
-const { themeName } = usePageTheme()
+const { theme, themeName } = usePageTheme()
 const { auth, demo, shipmentOwner, statementsPage, statement } = useShipper()
 const statementId = ref('')
 const data = shallowRef<CustomerStatement[] | null>(null)
@@ -134,13 +134,20 @@ function periodText({ periodStart, periodEnd }: CustomerStatement) {
   return '账期未填写'
 }
 
+function statementTotals({ amount, settled }: CustomerStatement) {
+  return [
+    { label: '对账金额', value: formatCnyAmount(amount), emphasis: true },
+    { label: '已结算', value: formatCnyAmount(settled), emphasis: false }
+  ]
+}
+
 function showStatement(id: string) {
   uni.navigateTo({ url: `/pages/mine/statements?id=${encodeURIComponent(id)}` })
 }
 </script>
 
 <template>
-  <MobileWorkspace :container-class="['page shipper-page', themeName]">
+  <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page shipper-page', themeName]">
     <MobileTopBar
       capsule="always" :title="statementId ? '对账单详情' : '客户对账'"
       :eyebrow="demo ? '演示模式' : undefined" show-back
@@ -149,7 +156,7 @@ function showStatement(id: string) {
     <view class="shipper-content" role="main">
       <text v-if="auth.staff" class="shipper-copy">请从「我的」打开客户对账工作台。</text>
       <template v-else-if="details">
-        <view class="mobile-group">
+        <view class="mobile-group statement-summary">
           <view class="mobile-row mobile-row--static">
             <view class="mobile-row__icon"><MobileIcon name="receipt" size="18px" /></view>
             <view class="mobile-row__body">
@@ -157,10 +164,17 @@ function showStatement(id: string) {
               <text class="mobile-row__detail">{{ periodText(details) }}</text>
             </view>
           </view>
-          <MobileMetricGrid summary :items="[
-            { label: '对账金额', value: formatCnyAmount(details.amount), emphasis: true },
-            { label: '已结算', value: formatCnyAmount(details.settled) }
-          ]" />
+          <!-- #ifndef APP && VUE3-VAPOR -->
+          <MobileMetricGrid summary :items="statementTotals(details)" />
+          <!-- #endif -->
+          <!-- #ifdef APP && VUE3-VAPOR -->
+          <view v-for="total in statementTotals(details)" :key="total.label" class="statement-total">
+            <text class="mobile-row__detail">{{ total.label }}</text>
+            <text class="mobile-amount statement-total__value" :class="{ 'statement-total__value--primary': total.emphasis }">
+              {{ total.value }}
+            </text>
+          </view>
+          <!-- #endif -->
         </view>
         <view class="mobile-group-section">
           <MobileSectionHeading title="对账明细" />
@@ -213,4 +227,11 @@ function showStatement(id: string) {
   --mobile-route-ink: var(--mobile-workspace-muted);
   --mobile-route-size: var(--mobile-type-label);
 }
+/* #ifdef APP && VUE3-VAPOR */
+.statement-summary { margin-bottom: 16px; }
+// Keep both amounts full-width even when native flex-basis does not wrap the grid.
+.statement-total { padding: 12px 16px; border-top: 1px solid var(--mobile-workspace-line); }
+.statement-total__value { margin-top: 4px; font-size: var(--mobile-type-body, 16px); }
+.statement-total__value--primary { font-size: 22px; }
+/* #endif */
 </style>

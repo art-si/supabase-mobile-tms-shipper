@@ -12,5 +12,5 @@ const appearance = computed(() => statusAppearance(props.status, Boolean(props.b
 </script>
 
 <template>
-  <MobileStatusTag :label="appearance.label" :tone="appearance.tone" />
+  <MobileStatusTag hide-dot :label="appearance.label" :tone="appearance.tone" />
 </template>

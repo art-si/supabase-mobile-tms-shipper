@@ -1,30 +1,37 @@
 <script setup lang="ts">
 import { staticAsset } from '@mobile-core/static-asset'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import parcelRoute from './parcel-route.svg?raw'
 import MobileAuthMark from '@mobile-core/components/MobileAuthMark.vue'
 import MobileLogin from '@mobile-core/components/MobileLogin.vue'
+import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileWorkspaceLogin from '@mobile-core/components/MobileWorkspaceLogin.vue'
-import { workspaceAccount } from '@mobile-core/workspace-account'
+import { leaveWorkspace, workspaceAccount } from '@mobile-core/workspace-account'
 import { parseLoginAccount } from '@mobile-core/account'
 import { isWechatPhoneLoginEnabled, wechatPhoneLoginError } from '@mobile-core/wechat-phone-login'
 import { useAuthStore } from '@/stores/auth'
 import { usePageTheme } from '@/composables/usePageTheme'
-import { demoEnabled, hasSupabaseConfig, userMessage } from '@/api/supabase'
+import { ApiError, demoEnabled, hasSupabaseConfig, userMessage } from '@/api/supabase'
 
 const auth = useAuthStore()
 const fromWorkspace = workspaceAccount()
+const useShipperLogin = ref(false)
 const { theme, themeName } = usePageTheme()
 const mark = staticAsset('favicon.svg')
 const backdrop = computed(() => 'data:image/svg+xml;charset=utf-8,' +
   encodeURIComponent(parcelRoute.replaceAll('currentColor', theme.mapColor)))
-const brand = {
+const brand = computed(() => ({
   name: 'TMS',
   badge: '货主端',
-  title: '账号登录',
-  description: ''
+  title: useShipperLogin.value ? '货主账号登录' : '账号登录',
+  description: useShipperLogin.value ? '工作台账号未开通货主服务。请用物流服务商已开通的货主账号登录。' : ''
+}))
+
+function handleLocalError(cause: unknown) {
+  // The store has already checked the employee's dispatch permissions.
+  if (cause instanceof ApiError && cause.code === 'SHIPPER_NOT_BOUND') useShipperLogin.value = true
 }
 
 function goHome() {
@@ -60,8 +67,9 @@ function startDemo() {
 </script>
 
 <template>
-  <MobileWorkspace :container-class="['page shipper-page mobile-page mobile-workbench-auth', themeName]" protect-weixin-capsule>
-    <MobileWorkspaceLogin v-if="fromWorkspace" name="货主端" :mark="mark" :enter="auth.enterFromWorkspace" @success="goHome" />
+  <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page shipper-page mobile-page mobile-workbench-auth', themeName]" scroll-body-id="shipper-login-body" protect-weixin-capsule>
+    <MobileWorkspaceLogin v-if="fromWorkspace && !useShipperLogin" name="货主端" :mark="mark"
+      :enter="auth.enterFromWorkspace" @local-error="handleLocalError" @success="goHome" />
     <MobileLogin v-else
       :theme-name="'tms-' + theme.preset"
       presentation="workbench"
@@ -75,12 +83,15 @@ function startDemo() {
       :authenticate-phone="authenticatePhone"
       :explain-error="explainError"
       :validate-account="validateAccount"
-      :demo="demoEnabled ? startDemo : undefined"
+      :demo="demoEnabled && !fromWorkspace ? startDemo : undefined"
       :notice="hasSupabaseConfig ? undefined : '当前未连接货主服务，请联系管理员。'"
       @success="goHome"
     >
       <template #logo>
         <MobileAuthMark :fallback="mark" />
+      </template>
+      <template #login-options>
+        <MobileAction v-if="fromWorkspace" variant="link" @click="leaveWorkspace">返回工作台</MobileAction>
       </template>
     </MobileLogin>
   </MobileWorkspace>

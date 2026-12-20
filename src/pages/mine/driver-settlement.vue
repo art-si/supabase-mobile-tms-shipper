@@ -30,7 +30,7 @@ const categories: Array<{ key: DriverLedgerKind; label: string; permission: stri
   { key: 'repayment', label: '还款', permission: 'FinanceRepayment:View' },
   { key: 'reimbursement', label: '报销', permission: 'FinanceExpenseReimbursement:View' }
 ]
-const { themeName } = usePageTheme()
+const { theme, themeName } = usePageTheme()
 const auth = useAuthStore()
 const searchDraft = ref('')
 const keyword = ref('')
@@ -112,7 +112,7 @@ function loadCategory(key: DriverLedgerKind) {
 </script>
 
 <template>
-  <MobileWorkspace :container-class="['page shipper-page mobile-page', themeName]">
+  <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page shipper-page mobile-page', themeName]">
     <MobileTopBar
       capsule="always" :title="driver ? '司机费用流水' : '司机对账'"
       :eyebrow="auth.demo ? '演示模式' : undefined"
@@ -120,7 +120,7 @@ function loadCategory(key: DriverLedgerKind) {
     />
     <view class="shipper-content" role="main">
       <template v-if="!driver">
-        <view>
+        <view class="ledger-filter">
           <text class="mobile-group-title" role="heading" aria-level="2">选择司机</text>
           <MobileSearch
             v-model="searchDraft" name="driver-name" label="搜索司机姓名" placeholder="搜索司机姓名…"
@@ -137,13 +137,13 @@ function loadCategory(key: DriverLedgerKind) {
           </MobileAction>
         </view>
         <MobileEmptyState
-          v-else class="shipper-card" icon="user"
+          v-else class="shipper-card ledger-empty" icon="user"
           :title="auth.permits('driverSettlement') ? '没有符合条件的司机' : '当前账号没有查询权限'"
           :description="auth.permits('driverSettlement') ? '试试其他姓名或清除筛选。' : '请联系管理员开通司机综合查询权限。'"
         />
       </template>
       <template v-else>
-        <view class="mobile-group">
+        <view class="mobile-group ledger-filter">
           <view
             id="ledger-current-driver" class="mobile-row mobile-row--static" role="group" tabindex="-1"
             :aria-label="`当前司机：${driver.driver_name || '未命名司机'}`"
@@ -159,7 +159,7 @@ function loadCategory(key: DriverLedgerKind) {
           </view>
         </view>
         <MobileSegmented
-          v-if="categoryOptions.length"
+          v-if="categoryOptions.length" class="ledger-filter"
           :model-value="category" :options="categoryOptions" label="费用类型" :single-row="categoryOptions.length <= 3"
           @update:model-value="loadCategory"
         />
@@ -178,7 +178,7 @@ function loadCategory(key: DriverLedgerKind) {
               <text class="mobile-row__trailing mobile-amount">{{ formatCnyAmount(row.amount) }}</text>
             </view>
           </view>
-          <MobileEmptyState v-else class="shipper-card" icon="receipt" title="该司机暂无此类费用记录。" />
+          <MobileEmptyState v-else class="shipper-card ledger-empty" icon="receipt" title="该司机暂无此类费用记录。" />
         </template>
       </template>
 
@@ -203,4 +203,7 @@ function loadCategory(key: DriverLedgerKind) {
 
 <style scoped lang="scss">
 .ledger-change-driver { flex-shrink: 0; }
+/* #ifdef APP && VUE3-VAPOR */
+.ledger-filter, .ledger-empty { margin-bottom: 12px; }
+/* #endif */
 </style>

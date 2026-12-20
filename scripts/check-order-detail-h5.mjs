@@ -38,7 +38,7 @@ const customer = {
 }
 const states = [
   ['created', [], 1, '委托已提交，等待物流服务商配载派车。'],
-  ['pending_load', [], 1, '等待物流服务商配载派车；派单后指定司机才能接单。'],
+  ['pending_load', [], 1, '配载派车后，指定司机才能接单。'],
   ['partially_dispatched', [batch('pending')], 1, '部分货物已配载，其余批次仍待安排。各批次状态见下方。'],
   ['pending_order', [batch('pending')], 2, '已配载，等待司机接单。'],
   ['pending_pickup', [batch('accepted')], 3, '司机已接单，等待提货。'],
@@ -123,6 +123,13 @@ try {
       else assert.equal(await step.count(), 0)
       assert.equal(await assertNoActions(), 0)
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0)
+      if (batches.length === 0) {
+        const gap = await page.locator('.detail-no-batch').evaluate((row) => {
+          const icon = row.querySelector('.detail-status-icon').getBoundingClientRect()
+          return row.querySelector('.detail-no-batch__copy').getBoundingClientRect().left - icon.right
+        })
+        assert.ok(gap >= 8, `${status} batch icon gap ${gap}px at ${width}px`)
+      }
       if (status === 'pending_order') {
         await exact('本单配载 60 件').waitFor()
         assert.equal(await exact('本单发运 60 件').count(), 0)
@@ -142,7 +149,7 @@ try {
         await exact('如需合单回单，请联系物流服务商。').waitFor()
         assert.equal(await page.getByRole('button', { name: '预览第 1 张回单' }).count(), 0)
       }
-      if (!i || status === 'partially_signed' || status === 'completed' || status === 'cancelled') {
+      if (!i || status === 'pending_load' || status === 'partially_signed' || status === 'completed' || status === 'cancelled') {
         await page.screenshot({ path: resolve(images, width + '-' + i + '-' + status + '.png'), fullPage: true })
       }
       i++

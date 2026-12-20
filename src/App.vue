@@ -13,6 +13,10 @@ onLaunch(() => {
 
 const appearanceAuth = useAuthStore()
 useBusinessAppearance(() => appearanceAuth.session, SUPABASE_URL, SUPABASE_KEY)
+// #ifdef H5
+import { useAndroidWindowTheme } from '@mobile-core/android-window'
+useAndroidWindowTheme()
+// #endif
 
 // #ifdef APP && VUE3-VAPOR
 import { useNativeIconFont } from '@mobile-core/native-icon-font'
@@ -21,6 +25,7 @@ useNativeIconFont()
 </script>
 
 <style lang="scss">
+@use 'sass:meta';
 @use '@mobile-core/styles/business-appearance.scss' as appearance;
 @use '@mobile-core/styles/global.scss' as mobile;
 @use '@mobile-core/styles/actions.scss' as actions;
@@ -51,14 +56,20 @@ body {
 /* #endif */
 
 @include appearance.apply('tms', '.shipper-page');
+@include appearance.native-workbench('tms');
+@if meta.mixin-exists('transport-apply', 'workspace') {
+  @include workspace.transport-apply('shipper');
+}
 
-// Keep editable controls on the current theme.
+// Native workbench fields use resolved preset colors instead of CSS aliases.
+/* #ifndef APP && VUE3-VAPOR */
 .shipper-page.mobile-workspace {
   --tms-line-subtle: var(--mobile-workspace-line);
   --mobile-action-primary-radius: var(--mobile-control-radius);
   --mobile-field-background: var(--mobile-workspace-surface);
   --mobile-field-line: var(--mobile-workspace-line);
 }
+/* #endif */
 .shipper-content { padding-top: var(--mobile-space-2); }
 .shipper-card { --tms-surface-soft: var(--mobile-workspace-surface); }
 .mobile-action.shipper-inline {

@@ -20,6 +20,7 @@ import TmsOrderCard from '@/components/business/TmsOrderCard.vue'
 import TmsPageSkeleton from '@mobile-core/components/TmsPageSkeleton.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileEmptyState from '@mobile-core/components/MobileEmptyState.vue'
+import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileSearch from '@mobile-core/components/MobileSearch.vue'
 import MobileSegmented from '@mobile-core/components/MobileSegmented.vue'
 import MobileTopBar from '@mobile-core/components/MobileTopBar.vue'
@@ -27,7 +28,7 @@ import { leaveWorkspace, workspaceAccount } from '@mobile-core/workspace-account
 import { watchMobilePageQuery } from '@mobile-core/watchMobilePageQuery'
 import { createLatestRequest } from '@mobile-core/latest-request'
 
-const { themeName } = usePageTheme()
+const { theme, themeName } = usePageTheme()
 const { auth, demo, list, showShipment, shipmentOwner, shipmentRevision } = useShipper()
 const filter = ref<OrderFilter>('all')
 const guideOpen = ref(false)
@@ -118,6 +119,13 @@ function applySearch(value: string) {
   void refresh()
 }
 
+function resetFilters() {
+  filter.value = 'all'
+  // MobileSearch emits the empty live search when its model is cleared.
+  if (search.value.trim()) search.value = ''
+  else applySearch('')
+}
+
 async function loadMore(automatic = false) {
   if (!cursor.value || busy.value || moreBusy.value || (automatic && moreError.value)) return
   const isCurrent = requests.snapshot()
@@ -141,25 +149,26 @@ async function loadMore(automatic = false) {
 </script>
 
 <template>
-  <MobileWorkspace :container-class="['page shipper-page mobile-page', themeName]">
+  <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page shipper-page mobile-page', themeName]">
     <MobileTopBar capsule="always" title="运单" :eyebrow="demo ? '演示模式' : undefined"
       :show-back="auth.staff && workspaceAccount()" :back-action="leaveWorkspace" back-label="返回工作台"
       :show-menu="auth.staff" menu-icon="message" menu-label="AI 使用指南" @menu="guideOpen = true" />
     <view class="shipper-content shipper-content--tabbed" role="main">
       <template v-if="!auth.staff">
-        <view class="shipper-stack">
+        <view class="shipper-stack order-filters">
           <MobileSearch
             v-model="search" class="order-search" name="order-search" label="搜索订单号、站点或货名"
-            placeholder="订单号、站点或货名…" live liquid @search="applySearch"
+            placeholder="单号/站点/货名" live liquid @search="applySearch"
           />
-          <MobileSegmented :model-value="filter" :options="ORDER_FILTERS" label="订单状态" @update:model-value="selectFilter" />
+          <MobileSegmented class="order-status-options" :model-value="filter" :options="ORDER_FILTERS" label="订单状态" @update:model-value="selectFilter" />
         </view>
 
-        <TmsPageSkeleton v-if="(busy && !orders.length) || error" compact label="正在加载订单…" :error="error" @retry="refresh" />
+        <MobileLoadError v-if="error && orders.length" inline title="订单刷新失败" message="仍显示上次加载的订单。" @retry="refresh(true)" />
+        <TmsPageSkeleton v-if="!orders.length && (busy || error)" compact label="正在加载订单…" :error="error" @retry="refresh()" />
         <view v-else-if="orders.length" class="shipper-stack" :aria-busy="busy">
           <view class="shipper-heading order-list-heading">
             <text class="section-title" role="heading" aria-level="2">{{ filter === 'all' && !keyword ? '全部订单' : '筛选结果' }}</text>
-            <text class="shipper-copy" role="status">{{ cursor ? '已显示 ' : '共 ' }}{{ orders.length }} 张</text>
+            <text class="shipper-copy" role="status">{{ busy ? '正在更新…' : (cursor ? '已显示 ' : '共 ') + orders.length + ' 张' }}</text>
           </view>
           <TmsOrderCard v-for="order in orders" :key="order.id" :order="order" />
           <MobileListFooter
@@ -173,8 +182,9 @@ async function loadMore(automatic = false) {
           :title="keyword || filter !== 'all' ? '没有符合条件的订单' : '暂无订单'"
           :description="keyword || filter !== 'all' ? '可更换关键词或切换状态查看。' : showShipment ? '提交发货委托后，可在这里查单。' : undefined"
         >
+          <MobileAction v-if="keyword || filter !== 'all'" variant="link" @click="resetFilters">清除筛选</MobileAction>
           <MobileAction
-            v-if="showShipment && !keyword && filter === 'all'" class="tms-primary-action" @click="openShipmentForm"
+            v-else-if="showShipment" class="tms-primary-action" @click="openShipmentForm"
           >我要发货</MobileAction>
         </MobileEmptyState>
       </template>
@@ -188,4 +198,11 @@ async function loadMore(automatic = false) {
 
 <style scoped lang="scss">
 .order-list-heading { margin-inline: 2px; }
+.order-filters.shipper-stack { gap: var(--mobile-space-2); }
+
+/* #ifdef APP && VUE3-VAPOR */
+.order-filters { margin-bottom: 12px; }
+.order-status-options { margin-top: 8px; }
+.order-list-heading { margin-bottom: 8px; }
+/* #endif */
 </style>

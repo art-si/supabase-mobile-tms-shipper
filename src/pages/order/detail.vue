@@ -17,7 +17,7 @@ import MobileStageProgress from '@mobile-core/components/MobileStageProgress.vue
 import MobileTopBar from '@mobile-core/components/MobileTopBar.vue'
 import { watchMobilePageQuery } from '@mobile-core/watchMobilePageQuery'
 
-const { themeName } = usePageTheme()
+const { theme, themeName } = usePageTheme()
 const { auth, demo, detail, shipmentReceipt } = useShipper()
 const id = ref('')
 const created = ref(false)
@@ -112,11 +112,11 @@ function copyNumber(number: string) {
 </script>
 
 <template>
-  <MobileWorkspace :container-class="['page shipper-page', themeName]">
+  <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page shipper-page', themeName]">
     <MobileTopBar capsule="always" title="订单详情" :eyebrow="demo ? '演示模式' : undefined" show-back back-fallback="/pages/order/index" />
     <view class="shipper-content" role="main">
       <view v-if="submitted" class="mobile-inline-pair mobile-inline-pair--start detail-success" role="status">
-        <view class="mobile-inline-pair__icon"><MobileIcon name="check" size="1em" color="var(--tms-green-strong)" /></view>
+        <view class="mobile-inline-pair__icon detail-status-icon"><MobileIcon name="check" size="1em" color="var(--tms-green-strong)" /></view>
         <view class="detail-success__copy">
           <text>发货委托已提交，服务商将安排运输。</text>
           <text v-if="!order" class="detail-success__number" user-select translate="no">{{ submitted.orderNo }}</text>
@@ -129,7 +129,7 @@ function copyNumber(number: string) {
             <TmsStatusTag :status="order.status" />
           </view>
           <MobileRoute
-            class="detail-route"
+            class="detail-route" emphasis="subtitle"
             :origin="order.origin || '发货地待确认'"
             :destination="order.destination || '收货地待确认'"
           />
@@ -138,7 +138,7 @@ function copyNumber(number: string) {
               <text class="detail-number" user-select translate="no">{{ order.orderNo }}</text>
               <text class="shipper-copy detail-time">委托时间 {{ formatTime(order.createdAt, true) }}</text>
             </view>
-            <MobileAction class="shipper-inline" aria-label="复制订单号" @click="copyNumber(order.orderNo)">复制</MobileAction>
+            <MobileAction class="shipper-inline detail-copy" aria-label="复制订单号" @click="copyNumber(order.orderNo)">复制</MobileAction>
           </view>
         </view>
 
@@ -159,10 +159,10 @@ function copyNumber(number: string) {
             <text v-if="batches.length" class="shipper-copy detail-time">{{ batches.length }} 个批次</text>
           </view>
           <view v-if="!batches.length" class="card shipper-card shipper-copy mobile-inline-pair mobile-inline-pair--start detail-no-batch">
-            <view class="mobile-inline-pair__icon">
+            <view class="mobile-inline-pair__icon detail-status-icon">
               <MobileIcon :name="order.signedAt ? 'receipt' : 'time'" size="1em" color="var(--mobile-workspace-accent)" />
             </view>
-            <text>{{ noBatchMessage }}</text>
+            <text class="detail-no-batch__copy">{{ noBatchMessage }}</text>
           </view>
           <view v-if="batches.length > 1" class="detail-counts" role="status">
             <text
@@ -179,6 +179,9 @@ function copyNumber(number: string) {
             <text v-if="batch.sharedWaybill" class="shipper-copy">合单运单 · 仅显示本单货量与签收</text>
             <view v-if="events.length" class="detail-events">
               <view v-for="event in events" :key="event.label" class="detail-event">
+                <!-- #ifdef APP && VUE3-VAPOR -->
+                <view class="detail-event__line" aria-hidden="true" />
+                <!-- #endif -->
                 <view class="detail-event__marker" aria-hidden="true" />
                 <text class="detail-event__label">{{ event.label }}</text>
                 <text class="detail-time">{{ formatTime(event.time) }}</text>
@@ -188,7 +191,7 @@ function copyNumber(number: string) {
               <MobileInlineLabel class="detail-receipt__title" label="签收回单" icon="receipt" />
               <view class="detail-receipt__result">
                 <text v-if="batch.signedQuantity !== null" class="shipper-copy detail-time">签收 {{ batch.signedQuantity }} {{ order.cargoUnit || '' }}</text>
-                <text v-if="batch.exceptionQuantity" class="detail-count detail-count--warning detail-time">异常 {{ batch.exceptionQuantity }} {{ order.cargoUnit || '' }}</text>
+                <text v-if="batch.exceptionQuantity" class="detail-count detail-count--warning detail-receipt__exception detail-time">异常 {{ batch.exceptionQuantity }} {{ order.cargoUnit || '' }}</text>
               </view>
               <MobileEvidence v-if="images.length" :images="images" label="回单" readonly>
                 <template #status="{ index }">
@@ -207,7 +210,7 @@ function copyNumber(number: string) {
           <view class="card shipper-card detail-group">
             <view v-for="(item, index) in contacts" :key="item.direction" class="detail-contact" :class="{ 'detail-divided': index > 0 }">
               <view class="detail-contact__mark" :class="{ 'detail-contact__mark--receiver': item.direction === '收' }" aria-hidden="true">
-                {{ item.direction }}
+                <text class="detail-contact__direction" :class="{ 'detail-contact__direction--receiver': item.direction === '收' }">{{ item.direction }}</text>
               </view>
               <view class="detail-contact__body">
                 <text class="detail-batch__number">{{ item.title }}</text>
@@ -251,7 +254,7 @@ function copyNumber(number: string) {
   border-radius: var(--mobile-control-radius);
   font-size: var(--mobile-type-label);
 }
-.detail-success__copy { display: grid; min-width: 0; gap: 2px; overflow-wrap: anywhere; }
+.detail-success__copy { display: grid; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .detail-success__number { font-weight: var(--mobile-font-bold); }
 .detail-label {
   color: var(--mobile-workspace-muted);
@@ -263,8 +266,8 @@ function copyNumber(number: string) {
   padding-top: 8px;
   border-top: 1px solid var(--mobile-workspace-line);
 }
-.detail-overview__meta .shipper-inline { flex: none; min-width: var(--mobile-touch-min); }
-.detail-overview__numbers { display: grid; min-width: 0; gap: 2px; }
+.detail-copy { flex: none; min-width: var(--mobile-touch-min); }
+.detail-overview__numbers { display: grid; flex: 1; min-width: 0; }
 .detail-number {
   color: var(--mobile-workspace-ink);
   font-size: var(--mobile-type-name);
@@ -272,12 +275,12 @@ function copyNumber(number: string) {
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.detail-route { --mobile-route-size: var(--mobile-type-title); }
+.detail-route { --mobile-route-size: var(--mobile-type-subtitle); }
 .detail-progress { display: grid; min-width: 0; gap: var(--mobile-space-2); }
 .detail-progress__heading { flex-wrap: wrap; }
 .detail-progress__refresh { min-height: var(--mobile-touch-min, 44px); }
 .detail-progress__note { margin-top: var(--mobile-space-2); line-height: 1.45; }
-.detail-time { font-variant-numeric: tabular-nums; }
+.detail-time { font-size: var(--mobile-type-caption); font-variant-numeric: tabular-nums; }
 .detail-section-heading { margin-inline: var(--mobile-space-1); }
 .detail-counts, .detail-receipt__result {
   display: flex;
@@ -320,25 +323,21 @@ function copyNumber(number: string) {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 4px 12px;
   position: relative;
   min-width: 0;
   padding: var(--detail-event-block-padding) 0 var(--detail-event-block-padding) 15px;
-  border-inline-start: 1px solid var(--mobile-workspace-line);
   color: var(--mobile-workspace-muted);
   font-size: var(--mobile-type-label);
   line-height: var(--detail-event-line-height);
 }
 .detail-event__marker {
   position: absolute;
-  inset-inline-start: -4px;
-  inset-block-start: calc(var(--detail-event-block-padding) + (var(--detail-event-line-height) - var(--detail-event-marker-size)) / 2);
   width: var(--detail-event-marker-size);
   height: var(--detail-event-marker-size);
   border-radius: 50%;
   background: var(--mobile-workspace-accent);
 }
-.detail-event__label { color: var(--mobile-workspace-ink); font-weight: var(--mobile-font-semibold); }
+.detail-event__label { font-size: var(--mobile-type-label); color: var(--mobile-workspace-ink); font-weight: var(--mobile-font-semibold); }
 .detail-receipt { display: grid; gap: var(--mobile-space-2); padding-top: 12px; border-top: 1px solid var(--mobile-workspace-line); }
 .detail-receipt__title {
   color: var(--mobile-workspace-accent);
@@ -359,16 +358,61 @@ function copyNumber(number: string) {
 .detail-divided { border-top: 1px solid var(--mobile-workspace-line); }
 .detail-contact__mark {
   flex: none;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: var(--mobile-space-8);
   height: var(--mobile-space-8);
   border-radius: var(--mobile-space-2);
   background: var(--tms-primary-soft);
+}
+.detail-contact__direction {
   color: var(--tms-primary);
   font-weight: var(--mobile-font-bold);
   font-size: var(--mobile-type-caption);
 }
-.detail-contact__mark--receiver { color: var(--tms-green-strong); background: var(--tms-green-soft); }
-.detail-contact__body,.detail-cargo { display: grid; min-width: 0; gap: 3px; }
+.detail-contact__direction--receiver { color: var(--tms-green-strong); }
+.detail-contact__mark--receiver { background: var(--tms-green-soft); }
+.detail-contact__body { flex: 1; }
+.detail-contact__body, .detail-cargo { display: grid; min-width: 0; }
+
+/* #ifndef APP && VUE3-VAPOR */
+.detail-success__copy, .detail-overview__numbers { gap: 2px; }
+.detail-contact__body, .detail-cargo { gap: 3px; }
+.detail-event { gap: 4px 12px; border-inline-start: 1px solid var(--mobile-workspace-line); }
+.detail-event__marker {
+  inset-inline-start: -4px;
+  inset-block-start: calc(var(--detail-event-block-padding) + (var(--detail-event-line-height) - var(--detail-event-marker-size)) / 2);
+}
+/* #endif */
+/* #ifdef APP && VUE3-VAPOR */
+.detail-status-icon { margin-right: 8px; }
+.detail-no-batch__copy {
+  flex: 1;
+  font-size: 13px;
+  color: var(--mobile-workspace-muted);
+}
+.detail-route { margin-top: 8px; margin-bottom: 8px; }
+.detail-progress, .detail-section-heading { margin-top: 12px; }
+.detail-section-heading, .detail-batch { margin-bottom: 8px; }
+.detail-count { margin-right: 8px; margin-bottom: 8px; }
+.detail-time { color: var(--mobile-workspace-muted); }
+.detail-events { margin-top: 8px; }
+// Vapor clips children at the row edge. Keep the 7px marker and its centre line inside.
+.detail-event__line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 1px;
+  background-color: var(--mobile-workspace-line);
+}
+.detail-event__marker { top: 11px; left: 0; }
+.detail-event__label { margin-right: 12px; }
+.detail-receipt { margin-top: 8px; }
+.detail-receipt__result { margin-top: 8px; margin-bottom: 8px; }
+.detail-receipt__exception { margin-left: 8px; margin-bottom: 0; }
+.detail-contact__mark { margin-right: 12px; }
+.detail-batch__number { margin-bottom: 3px; }
+/* #endif */
 </style>

@@ -44,7 +44,7 @@ const SHIPMENT_STEPS = ['发货委托', '配载派车', '司机接单', '运输�
 
 const SHIPMENT_PROGRESS: Record<OrderStatus, { current: number; note: string } | null> = {
   created: { current: 1, note: '委托已提交，等待物流服务商配载派车。' },
-  pending_load: { current: 1, note: '等待物流服务商配载派车；派单后指定司机才能接单。' },
+  pending_load: { current: 1, note: '配载派车后，指定司机才能接单。' },
   partially_dispatched: { current: 1, note: '部分货物已配载，其余批次仍待安排。各批次状态见下方。' },
   pending_order: { current: 2, note: '已配载，等待司机接单。' },
   pending_pickup: { current: 3, note: '司机已接单，等待提货。' },

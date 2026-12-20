@@ -67,6 +67,7 @@ void load()
           />
         </view>
         <MobileRoute
+          emphasis="subtitle"
           :origin="row.origin_station || row.origin_city || '发货地待确认'"
           :destination="row.destination_station || row.destination_city || '收货地待确认'"
         />
@@ -96,7 +97,6 @@ void load()
   align-items: center;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 4px 8px;
   padding-inline-start: 2px;
 }
 .dispatch-row { gap: var(--mobile-space-2); }
@@ -107,5 +107,12 @@ void load()
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.dispatch-row__cargo { padding-top: var(--mobile-space-2); border-top: 1px solid var(--mobile-workspace-line); }
+.dispatch-row__cargo { font-size: var(--mobile-type-label); overflow-wrap: anywhere; padding-top: var(--mobile-space-2); border-top: 1px solid var(--mobile-workspace-line); }
+
+/* #ifdef APP && VUE3-VAPOR */
+.dispatch-list-heading { margin-top: 8px; margin-bottom: 8px; }
+.dispatch-row { margin-bottom: 12px; }
+.dispatch-row__number { margin-bottom: 8px; }
+.dispatch-row__cargo { margin-top: 8px; }
+/* #endif */
 </style>

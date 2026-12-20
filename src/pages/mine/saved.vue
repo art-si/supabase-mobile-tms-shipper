@@ -14,11 +14,11 @@ import MobileEmptyState from '@mobile-core/components/MobileEmptyState.vue'
 import MobileField from '@mobile-core/components/MobileField.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import TmsPageSkeleton from '@mobile-core/components/TmsPageSkeleton.vue'
-import { revealControl } from '@mobile-core/form-focus'
+import { revealControl, revealField, usePageFieldKeyboard } from '@mobile-core/form-focus'
 import MobileTopBar from '@mobile-core/components/MobileTopBar.vue'
 import { watchMobilePageQuery } from '@mobile-core/watchMobilePageQuery'
 
-const { themeName } = usePageTheme()
+const { theme, themeName } = usePageTheme()
 const { auth, demo, savedItems, saveItem, deleteItem } = useShipper()
 const kind = ref<SavedItemKind>('cargo')
 const title = computed(() => kind.value === 'cargo' ? '常用货物' : '地址')
@@ -30,8 +30,21 @@ const editing = ref(false)
 const id = ref('')
 const itemTitle = ref('')
 const contact = reactive<ShipmentContact>({ name: '', phone: '', address: '' })
-const errors = ref<Record<string, string>>({})
+const validated = ref(false)
+const errors = computed<Record<string, string>>(() => {
+  const next: Record<string, string> = {}
+  if (!validated.value) return next
+  if (!itemTitle.value.trim()) next.title = isAddress.value ? '请输入地址名称。' : '请输入货物名称。'
+  if (isAddress.value) {
+    const normalized = normalizeContact(contact)
+    if (!normalized.name) next.name = '请输入联系人。'
+    if (!isContactPhone(normalized.phone)) next.phone = '请输入有效联系电话。'
+    if (!normalized.address) next.address = '请输入详细地址。'
+  }
+  return next
+})
 const focused = ref('')
+const { adjustPosition, keyboardInset, fieldKeyboard } = usePageFieldKeyboard(() => editing.value)
 const saving = ref(false)
 const editorError = ref('')
 const deleteError = ref<{ id: string; message: string }>()
@@ -78,7 +91,7 @@ function start(item?: SavedItem) {
   id.value = item?.id || ''
   itemTitle.value = item?.title || ''
   Object.assign(contact, item?.contact || { name: '', phone: '', address: '' })
-  errors.value = {}
+  validated.value = false
   focused.value = ''
   editorError.value = ''
   editorBaseline = editorSnapshot()
@@ -145,22 +158,13 @@ onBackPress(() => {
 
 async function save() {
   if (saving.value) return
-  const titleValue = itemTitle.value.trim()
-  const normalized = normalizeContact(contact)
-  const next: Record<string, string> = {}
-  if (!titleValue) next.title = isAddress.value ? '请输入地址名称。' : '请输入货物名称。'
-  if (isAddress.value) {
-    if (!normalized.name) next.name = '请输入联系人。'
-    if (!isContactPhone(normalized.phone)) next.phone = '请输入有效联系电话。'
-    if (!normalized.address) next.address = '请输入详细地址。'
-  }
-  errors.value = next
-  const firstError = Object.keys(next)[0]
+  validated.value = true
+  const firstError = Object.keys(errors.value)[0]
   if (firstError) {
     focused.value = ''
     await nextTick()
     focused.value = firstError
-    await revealControl(`saved-${firstError}`)
+    await revealField(`saved-${firstError}`)
     return
   }
   saving.value = true
@@ -168,7 +172,7 @@ async function save() {
   const version = contextVersion
   try {
     const item = await saveItem(kind.value, {
-      id: id.value || undefined, title: titleValue, contact: isAddress.value ? normalized : null
+      id: id.value || undefined, title: itemTitle.value.trim(), contact: isAddress.value ? normalizeContact(contact) : null
     })
     if (version === contextVersion) {
       data.value = [item, ...(data.value || []).filter((row) => row.id !== item.id)]
@@ -222,8 +226,8 @@ function restoreDeleteFocus() {
 </script>
 
 <template>
-  <MobileWorkspace :container-class="['page shipper-page', themeName]">
-    <MobileTopBar capsule="always" :title="title" :eyebrow="demo ? '演示模式' : undefined" show-back back-fallback="/pages/mine/index" :confirm-back="confirmBack" />
+  <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page shipper-page', themeName]">
+    <MobileTopBar capsule="always" :title="title" :eyebrow="demo ? '演示模式' : undefined" show-back back-fallback="/pages/mine/index" guard-system-back :confirm-back="confirmBack" />
     <view class="shipper-content" role="main">
       <text v-if="auth.staff" class="shipper-copy">请从「我的」打开所属业务工作台。</text>
       <template v-else>
@@ -234,6 +238,7 @@ function restoreDeleteFocus() {
           </view>
           <MobileField
             v-model="itemTitle" field="saved-title" :label="isAddress ? '地址名称' : '货物名称'"
+            :adjust-position="adjustPosition" @keyboard="fieldKeyboard($event, 'saved-title')"
             :placeholder="isAddress ? '例如临平发货仓…' : '例如包装纸箱…'"
             :disabled="saving" :error="errors.title" :focus="focused === 'title'" required
           />
@@ -241,20 +246,23 @@ function restoreDeleteFocus() {
             <view class="saved-contact">
               <MobileField class="mobile-form-pair__cell"
                 v-model="contact.name" field="saved-name" label="联系人" placeholder="姓名…" :maxlength="60"
+                :adjust-position="adjustPosition" @keyboard="fieldKeyboard($event, 'saved-name')"
                 :disabled="saving" :error="errors.name" :focus="focused === 'name'" required
               />
               <MobileField class="mobile-form-pair__cell"
                 v-model="contact.phone" field="saved-phone" label="联系电话" inputmode="tel" placeholder="手机或座机…"
+                :adjust-position="adjustPosition" @keyboard="fieldKeyboard($event, 'saved-phone')"
                 :maxlength="24" :disabled="saving" :error="errors.phone" :focus="focused === 'phone'" required
               />
             </view>
             <MobileField
               v-model="contact.address" field="saved-address" label="详细地址" placeholder="省市区、街道及门牌…"
+              :adjust-position="adjustPosition" @keyboard="fieldKeyboard($event, 'saved-address')"
               :maxlength="240" :disabled="saving" :error="errors.address" :focus="focused === 'address'" multiline :multiline-rows="2" :multiline-min-height="68" required
             />
           </template>
           <text v-if="editorError" class="shipper-error" role="alert">{{ editorError }}</text>
-          <MobileAction class="tms-primary-action" :aria-busy="saving" :disabled="saving" @click="save">
+          <MobileAction class="tms-primary-action saved-edit-save" :aria-busy="saving" :disabled="saving" @click="save">
             {{ saving ? '正在保存…' : '保存' }}
           </MobileAction>
         </view>
@@ -294,6 +302,9 @@ function restoreDeleteFocus() {
         </template>
       </template>
     </view>
+    <!-- #ifdef APP-HARMONY && VUE3-VAPOR -->
+    <view v-if="keyboardInset" :style="{ height: keyboardInset + 'px' }" aria-hidden="true" />
+    <!-- #endif -->
     <MobileConfirmDialog
       v-model="deleteOpen" :title="isAddress ? '删除常用地址' : '删除常用货物'"
       :confirm-text="saving ? '正在删除…' : '删除'" :busy="saving" keep-open-on-confirm
@@ -320,7 +331,6 @@ function restoreDeleteFocus() {
   @include native-layout.grid-flow(row);
   flex-wrap: wrap;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 8px;
   padding-block: 4px;
 }
 .saved-entry {
@@ -329,14 +339,14 @@ function restoreDeleteFocus() {
   min-width: 0;
   min-height: 48px;
   align-items: center;
-  gap: 10px;
   padding-block: 8px;
 }
 .saved-delete {
-  display: grid;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   min-width: var(--mobile-touch-min);
   min-height: var(--mobile-touch-min);
-  place-items: center;
   border-radius: var(--mobile-space-2);
   color: var(--tms-red-strong);
   font-size: var(--mobile-type-label);
@@ -346,11 +356,23 @@ function restoreDeleteFocus() {
   grid-column: 1 / -1;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
   padding: 2px 8px 2px 10px;
   border-radius: var(--mobile-control-radius);
   background: var(--tms-red-soft);
 }
 .saved-delete-error__message { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; }
 .saved-delete-error__retry { padding-inline: 8px; }
+
+/* #ifndef APP && VUE3-VAPOR */
+.mobile-row.saved-item { gap: 4px 8px; }
+.saved-entry { gap: 10px; }
+.saved-delete-error { gap: 4px 12px; }
+/* #endif */
+/* #ifdef APP && VUE3-VAPOR */
+.saved-contact { margin-top: 8px; margin-bottom: 8px; }
+.saved-edit-save { margin-top: 12px; }
+.saved-delete { margin-left: 8px; }
+.saved-delete-error { width: 100%; margin-top: 4px; }
+.saved-delete-error__retry { margin-left: 12px; }
+/* #endif */
 </style>

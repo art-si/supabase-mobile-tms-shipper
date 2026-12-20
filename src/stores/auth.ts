@@ -113,7 +113,7 @@ export const useAuthStore = defineStore('auth', {
           buttons = await fetchStaffButtons(session.access_token)
         }
       } catch (error) {
-        if (!workspaceAccount()) void revokeSession(session.access_token).catch(() => undefined)
+        if (session.refresh_token) void revokeSession(session.access_token).catch(() => undefined)
         throw error
       }
       this.clear()
@@ -152,7 +152,7 @@ export const useAuthStore = defineStore('auth', {
       uni.setStorageSync(DEMO_KEY, true)
     },
     async refresh(): Promise<Session> {
-      if (workspaceAccount()) {
+      if (workspaceAccount() && !this.session?.refresh_token) {
         await this.enterFromWorkspace()
         if (!this.session) throw new ApiError(401, '')
         return this.session
@@ -194,11 +194,14 @@ export const useAuthStore = defineStore('auth', {
       }
     },
     logout() {
-      if (leaveWorkspace()) return
+      if (workspaceAccount() && !this.session?.refresh_token) {
+        leaveWorkspace()
+        return
+      }
       const token = this.session?.access_token
       this.clear()
       if (token) void revokeSession(token).catch(() => undefined)
-      redirectToLogin()
+      if (!leaveWorkspace()) redirectToLogin()
     }
   }
 })

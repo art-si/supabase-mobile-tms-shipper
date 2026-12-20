@@ -1,4 +1,6 @@
 {
+  "harmonySystemText": true,
+  "harmonyServices": true,
   "platforms": [
     "web",
     "mp-weixin",
@@ -6,6 +8,7 @@
     "app-ios",
     "app-harmony"
   ],
+  "nativeLinks": true,
   "manifest": {
     "uni-app-x": {
       "vapor": true

@@ -14,7 +14,7 @@
     { "path": "pages/mine/statements", "style": { "enablePullDownRefresh": true } },
     { "path": "pages/mine/driver-settlement", "style": { "enablePullDownRefresh": true } },
     { "path": "pages/workspace/index" },
-    { "path": "pages/mine/index" },
+    { "path": "pages/mine/index", "style": { "enablePullDownRefresh": true } },
     { "path": "pages/settings/index" }
   ],
   "globalStyle": {

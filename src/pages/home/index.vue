@@ -12,6 +12,7 @@ import MobileUsageGuide from '@mobile-core/components/MobileUsageGuide.vue'
 import { shipperGuide } from '../../usage-guide'
 import MobileBottomSheet from '@mobile-core/components/MobileBottomSheet.vue'
 import MobileWorkspaceReturn from '@mobile-core/components/MobileWorkspaceReturn.vue'
+import { leaveWorkspace, workspaceAccount } from '@mobile-core/workspace-account'
 import MobileTopBar from '@mobile-core/components/MobileTopBar.vue'
 import MobileInlineLabel from '@mobile-core/components/MobileInlineLabel.vue'
 import MobileMetricGrid from '@mobile-core/components/MobileMetricGrid.vue'
@@ -20,7 +21,7 @@ import MobileSectionHeading from '@mobile-core/components/MobileSectionHeading.v
 import TmsOrderCard from '@/components/business/TmsOrderCard.vue'
 import TmsPageSkeleton from '@mobile-core/components/TmsPageSkeleton.vue'
 
-const { themeName } = usePageTheme()
+const { theme, themeName } = usePageTheme()
 const { auth, dashboard, demo } = useShipper()
 const workspaceOrigin = import.meta.env.VITE_MOBILE_WORKSPACE_ORIGIN || ''
 const workspaceReturnUrl = import.meta.env.VITE_MOBILE_WORKSPACE_RETURN_URL || undefined
@@ -69,10 +70,11 @@ onPullDownRefresh(async () => { await refresh(); uni.stopPullDownRefresh() })
 </script>
 
 <template>
-  <MobileWorkspace v-if="!auth.staff" :container-class="['page shipper-page shipper-home-page', themeName]">
+  <MobileWorkspace :workbench-preset="theme.preset" v-if="!auth.staff" :container-class="['mobile-compact', 'page shipper-page shipper-home-page', themeName]">
     <MobileTopBar
       capsule="always"
       title="发货工作台"
+      :show-back="workspaceAccount()" :back-action="leaveWorkspace" back-label="返回工作台"
       :eyebrow="demo ? '演示模式' : undefined"
       :subtitle="data?.profile.customerName"
       show-menu menu-label="工作台操作" @menu="actionsOpen = true"
@@ -84,10 +86,10 @@ onPullDownRefresh(async () => { await refresh(); uni.stopPullDownRefresh() })
           <view class="home-next">
             <MobileSectionHeading v-if="!data.profile.canCreate" title="订单查询" description="可查订单、回单与对账。发货权限请联系服务商开通。" />
             <TmsAction v-if="data.profile.canCreate" class="tms-primary-action" @click="openShipmentForm">
-              <MobileInlineLabel icon="add" label="我要发货" />
+              <MobileInlineLabel icon="add" icon-size="16px" label-tone="on-accent" label="我要发货" />
             </TmsAction>
             <TmsAction v-else class="tms-primary-action" @click="openOrders()">
-              <MobileInlineLabel icon="waybill" label="查看我的订单" />
+              <MobileInlineLabel icon="waybill" icon-size="16px" label-tone="on-accent" label="查看我的订单" />
             </TmsAction>
           </view>
           <view class="home-overview home-secondary">
@@ -129,7 +131,7 @@ onPullDownRefresh(async () => { await refresh(); uni.stopPullDownRefresh() })
 
 <style scoped lang="scss">
 .shipper-home-page { --mobile-header-subtitle-wrap: normal; }
-.home-content { row-gap: var(--mobile-space-5); }
+.home-content { gap: var(--mobile-space-3); }
 .home-section { display: grid; gap: var(--mobile-space-2); min-width: 0; }
 .home-next {
   display: grid;
@@ -139,9 +141,14 @@ onPullDownRefresh(async () => { await refresh(); uni.stopPullDownRefresh() })
 .home-secondary { border-top: 1px solid var(--mobile-workspace-line); }
 .home-overview {
   --mobile-metric-grid-border: 0;
+  --mobile-metric-stroke: 0px;
   --mobile-metric-grid-background: transparent;
   --mobile-metric-grid-radius: 0;
   --mobile-metric-height: 64px;
   padding: var(--mobile-space-1) var(--mobile-workspace-card-padding) var(--mobile-space-2);
 }
+
+/* #ifdef APP && VUE3-VAPOR */
+.home-section { margin-top: 12px; }
+/* #endif */
 </style>

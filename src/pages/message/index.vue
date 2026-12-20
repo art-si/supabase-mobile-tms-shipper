@@ -20,6 +20,9 @@ import MobileLoadingStatus from '@mobile-core/components/MobileLoadingStatus.vue
 import TmsPageSkeleton from '@mobile-core/components/TmsPageSkeleton.vue'
 import MobileTopBar from '@mobile-core/components/MobileTopBar.vue'
 import { createLatestRequest } from '@mobile-core/latest-request'
+// #ifdef APP && VUE3-VAPOR
+import { openNativeWebsite } from '@mobile-core/external-links'
+// #endif
 // #ifdef H5
 import { elementOf, type ElementTarget } from '@mobile-core/form-focus'
 // #endif
@@ -27,7 +30,7 @@ import { elementOf, type ElementTarget } from '@mobile-core/form-focus'
 type Message = { id: string; title: string; content: string; createdAt: string; isRead: boolean } &
   ({ order: OrderUpdate } | { staff: StaffMessage })
 
-const { themeName } = usePageTheme()
+const { theme, themeName } = usePageTheme()
 const { auth, demo, messages, readMessage, shipmentOwner, shipmentRevision } = useShipper()
 const filter = ref<'all' | 'unread'>('all')
 const unreadOnly = computed(() => filter.value === 'unread')
@@ -92,6 +95,33 @@ const orderNotice = computed(() => selected.value && 'staff' in selected.value
 const staffLink = computed(() => selected.value && 'staff' in selected.value && selected.value.staff.routePath
   ? workspaceUrl(selected.value.staff.routePath, selected.value.staff.routeQuery) : '')
 
+// #ifdef MP-WEIXIN
+const viewingRelated = ref(false)
+watch(staffLink, () => { viewingRelated.value = false })
+function relatedFailed() {
+  viewingRelated.value = false
+  actionError.value = '暂时无法打开关联业务，请核对业务域名后重试。'
+}
+// #endif
+
+// #ifndef H5
+async function openRelated() {
+  const target = staffLink.value
+  if (!target || !auth.staff || !auth.guard()) return
+  actionError.value = ''
+  // #ifdef MP-WEIXIN
+  viewingRelated.value = true
+  // #endif
+  // #ifdef APP && VUE3-VAPOR
+  try {
+    await openNativeWebsite(target)
+  } catch {
+    if (staffLink.value === target) actionError.value = '暂时无法打开关联业务，请检查设备浏览器后重试。'
+  }
+  // #endif
+}
+// #endif
+
 function refresh() {
   if (!auth.guard()) return Promise.resolve()
   shownRevision = shipmentRevision.value
@@ -150,7 +180,10 @@ async function retrySelectedRead() {
 </script>
 
 <template>
-  <MobileWorkspace :container-class="['page shipper-page', themeName]">
+  <!-- #ifdef MP-WEIXIN -->
+  <web-view v-if="viewingRelated && staffLink" :src="staffLink" @error="relatedFailed" />
+  <!-- #endif -->
+  <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page shipper-page', themeName]">
     <MobileTopBar capsule="always" title="消息" :eyebrow="demo ? '演示模式' : undefined" />
     <view class="shipper-content shipper-content--tabbed" role="main">
       <text v-if="actionError" class="shipper-error" role="alert">{{ actionError }}</text>
@@ -166,13 +199,16 @@ async function retrySelectedRead() {
           <!-- #ifdef H5 -->
           <a v-if="staffLink" :href="staffLink" target="_blank" rel="noopener noreferrer" class="message-link">查看关联业务</a>
           <!-- #endif -->
+          <!-- #ifndef H5 -->
+          <TmsAction v-if="staffLink" class="shipper-inline message-link" @click="openRelated">查看关联业务</TmsAction>
+          <!-- #endif -->
         </view>
         <MobileLoadingStatus v-if="markingSelected" block label="正在标记已读…" />
         <MobileLoadError v-else-if="detailReadError" title="暂时无法更新已读状态"
           :message="detailReadError" retry-text="重试标记已读" @retry="retrySelectedRead" />
       </template>
       <template v-else>
-        <MobileSegmented v-model="filter" :options="messageOptions" label="消息筛选" single-row />
+        <MobileSegmented v-model="filter" class="message-filters" :options="messageOptions" label="消息筛选" single-row />
         <TmsPageSkeleton v-if="(busy && !data) || error" compact label="正在加载消息…" :error="error" @retry="refresh" />
         <view v-else-if="visible.length" class="mobile-group">
           <TmsAction
@@ -195,6 +231,7 @@ async function retrySelectedRead() {
         <MobileEmptyState
           v-else class="shipper-card" icon="message" :title="unreadOnly ? '暂无未读消息' : '暂无消息'"
           :description="!unreadOnly && !auth.staff ? '订单有新进展时，可在这里查看。' : undefined"
+          :action-label="unreadOnly && data?.length ? '查看全部消息' : undefined" @action="filter = 'all'"
         />
       </template>
     </view>
@@ -203,17 +240,32 @@ async function retrySelectedRead() {
 </template>
 
 <style scoped lang="scss">
-.message-detail-title { min-width: 0; overflow-wrap: anywhere; }
+.message-detail-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .message-detail-heading .shipper-inline { flex: none; }
 .message-row { min-height: 68px; }
 .message-row__content { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.message-row__meta { flex: none; display: grid; justify-items: end; gap: var(--mobile-space-1); }
+.message-row__meta { flex-shrink: 1; min-width: 0; display: grid; justify-items: end; gap: var(--mobile-space-1); }
+/* #ifndef APP */
+.message-row__meta { max-width: 42%; }
+/* #endif */
 .message-time { color: var(--mobile-workspace-muted); font-size: var(--mobile-type-caption); font-variant-numeric: tabular-nums; }
 .message-state {
   color: var(--tms-primary-strong); background: var(--tms-primary-soft); padding: 2px 7px;
   border-radius: 999px; font-size: var(--mobile-type-caption); font-weight: var(--mobile-font-semibold); white-space: nowrap;
 }
 .message-state--todo { color: var(--mobile-workspace-ink); background: var(--tms-orange-soft); }
-.message-content { color: var(--tms-text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.message-content { font-size: var(--mobile-type-body); line-height: 1.45; color: var(--tms-text); white-space: pre-wrap; overflow-wrap: anywhere; }
 .message-link { min-height: var(--mobile-touch-min); color: var(--tms-primary); font-weight: var(--mobile-font-semibold); display: flex; align-items: center; }
+
+/* #ifdef H5 */
+/* Keep both halves the same width with or without the sliding selection. */
+.message-filters.mobile-segmented { gap: 0; }
+/* #endif */
+
+/* #ifdef APP && VUE3-VAPOR */
+.message-filters { margin-bottom: 12px; }
+.message-row__meta { align-items: flex-end; margin-left: 8px; }
+.message-content { margin-top: 8px; }
+.message-state { margin-top: 4px; }
+/* #endif */
 </style>

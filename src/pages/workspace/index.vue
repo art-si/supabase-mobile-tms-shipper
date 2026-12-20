@@ -14,13 +14,16 @@ import MobileTopBar from '@mobile-core/components/MobileTopBar.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileEmptyState from '@mobile-core/components/MobileEmptyState.vue'
 import { watchMobilePageQuery } from '@mobile-core/watchMobilePageQuery'
+// #ifdef APP && VUE3-VAPOR
+import { openNativeWebsite } from '@mobile-core/external-links'
+// #endif
 // #ifdef H5
 import MobileOrderFrame from './MobileOrderFrame.vue'
 import { Browser } from '@capacitor/browser'
 import { isAndroidApp } from '@mobile-core/platform'
 // #endif
 
-const { themeName } = usePageTheme()
+const { theme, themeName } = usePageTheme()
 const auth = useAuthStore()
 const key = ref<WorkspaceKey>()
 const busy = ref(true)
@@ -137,6 +140,19 @@ function embedFailed() {
 onUnload(dismissEmbed)
 // #endif
 
+// #ifdef APP && VUE3-VAPOR
+async function launchNative() {
+  const target = link.value
+  if (!canLaunch.value || !target || !auth.guard()) return
+  embedError.value = ''
+  try {
+    await openNativeWebsite(target)
+  } catch {
+    if (link.value === target) embedError.value = '暂时无法打开' + product.value + '，请检查设备浏览器后重试。'
+  }
+}
+// #endif
+
 // #ifdef H5
 async function launchExternal(event: MouseEvent) {
   if (!canLaunch.value) {
@@ -163,7 +179,7 @@ async function launchExternal(event: MouseEvent) {
   <!-- #ifdef H5 -->
   <MobileOrderFrame v-if="isOrder && canLaunch" :destination="link" @error="orderFailed" @back="leaveOrder" />
   <!-- #endif -->
-  <MobileWorkspace v-if="!embedded && !usingFrame" :container-class="['page shipper-page', themeName]">
+  <MobileWorkspace :workbench-preset="theme.preset" v-if="!embedded && !usingFrame" :container-class="['mobile-compact', 'page shipper-page', themeName]">
     <MobileTopBar capsule="always" :title="entry?.title || '业务工作台'" :eyebrow="auth.demo ? '演示模式' : undefined" show-back />
     <view class="shipper-content" role="main">
       <TmsPageSkeleton v-if="busy" label="正在核对业务权限…" />
@@ -180,7 +196,7 @@ async function launchExternal(event: MouseEvent) {
             <view class="mobile-row__body">
               <text class="section-title" role="heading" aria-level="2">{{ key === 'open' ? '员工开单' : product + ' 工作台' }}</text>
               <text v-if="key === 'open'" class="shipper-copy">使用有开单权限的员工账号登录移动 TMS。</text>
-              <text v-else-if="link" class="shipper-copy">使用已开通相应权限的 {{ product }} 账号办理。</text>
+              <text v-else-if="link" class="shipper-copy">请用有权限的 {{ product }} 账号办理。</text>
               <text v-if="!link" class="shipper-copy" role="status">此环境还没有可用的 {{ product }} 地址。</text>
             </view>
           </view>
@@ -190,9 +206,14 @@ async function launchExternal(event: MouseEvent) {
             <MobileInlineLabel :label="'打开 ' + product" icon="arrow-right" icon-position="end" />
           </a>
           <!-- #endif -->
+          <!-- #ifdef APP && VUE3-VAPOR -->
+          <MobileAction v-if="canLaunch" class="tms-primary-action workspace-native-action" @click="launchNative">
+            <MobileInlineLabel :label="(embedError ? '重试打开 ' : '打开 ') + product" icon="arrow-right" icon-position="end" label-tone="on-accent" />
+          </MobileAction>
+          <!-- #endif -->
           <!-- #ifdef MP-WEIXIN -->
-          <MobileAction v-if="link" class="tms-primary-action" @click="launchEmbedded">
-            <MobileInlineLabel :label="(embedError ? '重试打开' : '打开') + product" icon="arrow-right" icon-position="end" />
+          <MobileAction v-if="canLaunch" class="tms-primary-action" @click="launchEmbedded">
+            <MobileInlineLabel :label="(embedError ? '重试打开' : '打开') + product" icon="arrow-right" icon-position="end" label-tone="on-accent" />
           </MobileAction>
           <!-- #endif -->
         </view>
@@ -217,4 +238,8 @@ async function launchExternal(event: MouseEvent) {
 @media (hover: hover) {
   .workspace-link:hover { filter: brightness(.93); }
 }
+
+/* #ifdef APP && VUE3-VAPOR */
+.workspace-native-action, .workspace-instructions { margin-top: 12px; }
+/* #endif */
 </style>
