@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { menuDestination } from '@mobile-core/menu-destination'
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { computed, ref } from 'vue'
 import { onPullDownRefresh, onShow } from '@dcloudio/uni-app'
@@ -61,10 +62,7 @@ function refreshFromMenu() {
   actionsOpen.value = false
   void refresh()
 }
-function settings() {
-  actionsOpen.value = false
-  uni.navigateTo({ url: '/pages/settings/index' })
-}
+const settings = menuDestination(actionsOpen, '/pages/settings/index')
 onShow(refresh)
 onPullDownRefresh(async () => { await refresh(); uni.stopPullDownRefresh() })
 </script>

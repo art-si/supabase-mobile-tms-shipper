@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { returnToModule } from '@mobile-core/module-route'
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { computed, ref } from 'vue'
 import { onLoad, onShow, onUnload } from '@dcloudio/uni-app'
@@ -35,8 +36,7 @@ const isOrder = computed(() => key.value === 'open')
 const product = computed(() => key.value ? workspaceProduct(key.value) : '业务系统')
 const link = computed(() => isOrder.value ? mobileOrderUrl() : entry.value ? workspaceUrl(entry.value.path, undefined, auth.demo) : '')
 function leaveOrder() {
-  if (getCurrentPages().length > 1) uni.navigateBack()
-  else uni.reLaunch({ url: '/pages/home/index' })
+  returnToModule('/pages/home/index')
 }
 function orderFailed() {
   failure.value = { title: '暂时无法进入移动开单', message: '请确认移动 TMS 已启动并允许货主端访问。', retryable: true }

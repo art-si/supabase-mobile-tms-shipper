@@ -3,7 +3,7 @@ import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { computed, ref, watch } from 'vue'
 import MobileUsageGuide from '@mobile-core/components/MobileUsageGuide.vue'
 import { staffGuide } from '../../usage-guide'
-import { onLoad, onShow, onUnload } from '@dcloudio/uni-app'
+import { onLoad, onUnload } from '@dcloudio/uni-app'
 // #ifndef H5
 import { onReachBottom } from '@dcloudio/uni-app'
 // #endif
@@ -11,7 +11,7 @@ import { usePullDownRefresh } from '@mobile-core/pull-down-refresh'
 import type { OrderCursor, OrderFilter, OrderSummary } from '@/api/types'
 import { userMessage } from '@/api/supabase'
 import { usePageTheme } from '@/composables/usePageTheme'
-import { useShipper } from '@/composables/useShipper'
+import { useShipmentRefresh, useShipper } from '@/composables/useShipper'
 import { openShipmentForm, ORDER_FILTERS } from '@/utils/orders'
 import TmsBottomNav from '@/components/business/TmsBottomNav.vue'
 import TmsDispatchWorkbench from '@/components/business/TmsDispatchWorkbench.vue'
@@ -29,7 +29,7 @@ import { watchMobilePageQuery } from '@mobile-core/watchMobilePageQuery'
 import { createLatestRequest } from '@mobile-core/latest-request'
 
 const { theme, themeName } = usePageTheme()
-const { auth, demo, list, showShipment, shipmentOwner, shipmentRevision } = useShipper()
+const { auth, demo, list, showShipment, shipmentOwner } = useShipper()
 const filter = ref<OrderFilter>('all')
 const guideOpen = ref(false)
 const guide = computed(() => staffGuide(auth.permits('pending'), auth.permits('loaded')))
@@ -43,7 +43,7 @@ const error = ref('')
 const moreError = ref('')
 const staffList = ref<InstanceType<typeof TmsDispatchWorkbench>>()
 const requests = createLatestRequest()
-let shownRevision = -1
+
 
 function readFilter(query?: Record<string, unknown>) {
   return ORDER_FILTERS.find(({ value }) => value === query?.filter)?.value || 'all'
@@ -53,10 +53,7 @@ onLoad((query) => { filter.value = readFilter(query) })
 watchMobilePageQuery('/pages/order/index', (query) => {
   selectFilter(readFilter(query))
 })
-onShow(() => {
-  if (shownRevision !== shipmentRevision.value) void refresh()
-  else auth.guard()
-})
+const shipmentRefresh = useShipmentRefresh(refresh)
 onUnload(requests.invalidate)
 usePullDownRefresh(() => refresh(true), () => !busy.value && !moreBusy.value)
 // #ifndef H5
@@ -69,7 +66,7 @@ watch(shipmentOwner, () => {
   requests.invalidate()
   busy.value = false
   clearResults()
-  shownRevision = -1
+  shipmentRefresh.invalidate()
 }, { flush: 'sync' })
 
 function clearResults() {
@@ -82,7 +79,7 @@ function clearResults() {
 
 async function refresh(preserveRows = false) {
   if (!auth.guard()) return
-  shownRevision = shipmentRevision.value
+  shipmentRefresh.markShown()
   if (auth.staff) {
     await staffList.value?.load()
     return

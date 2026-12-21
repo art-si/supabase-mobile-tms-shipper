@@ -1,3 +1,4 @@
+import { localIsoCalendarDate } from '@mobile-core/iso-calendar-date'
 import { ApiError } from './supabase'
 import type {
   CustomerStatementCursor, CustomerStatementDetail, CustomerStatementPage, Dashboard, OrderBatch, OrderDetail, OrderList, OrderQuery,
@@ -20,28 +21,30 @@ const stations = [
   { id: 'jiaxing', name: '嘉兴南湖站' }
 ] as const satisfies readonly Station[]
 
+const sender = { name: '陈经理', phone: '18000000001', address: '临平区示例产业园 1 号仓' }
 const orders = makeDemoOrders()
 const updateReads = new Set<string>()
 const saved: Record<SavedItemKind, SavedItem[]> = {
   cargo: [{ id: 'demo-cargo', title: '包装纸箱' }],
   address: [{
     id: 'demo-address', title: '临平发货仓',
-    contact: { name: '陈经理', phone: '18000000001', address: '临平区示例产业园 1 号仓' }
+    contact: { ...sender }
   }]
 }
 let savedSequence = 0
+const statementMonth = localIsoCalendarDate(Date.now()).slice(0, 7)
+const statementAmount = 1280
 const statement: CustomerStatementDetail = {
-  id: 'demo-statement', number: 'DZ-DEMO-001', periodStart: '2026-11-01', periodEnd: '2026-11-15',
-  amount: 1280, settled: 800,
+  id: 'demo-statement', number: 'DZ-DEMO-001', periodStart: statementMonth + '-01', periodEnd: statementMonth + '-15',
+  amount: statementAmount, settled: 800,
   lines: [{ id: 'demo-statement-line', orderNo: orders.find((order) => order.status === 'completed')?.orderNo || null,
-    origin: '杭州临平站', destination: '嘉兴南湖站', amount: 1280 }]
+    origin: stations[0].name, destination: stations[4].name, amount: statementAmount }]
 }
 
 function makeDemoOrders(): OrderDetail[] {
   const today = new Date()
   const prefix = `YD${today.getFullYear()}${String(today.getMonth() + 1).padStart(2, '0')}`
   const time = (hoursAgo: number) => new Date(today.getTime() - hoursAgo * 3_600_000).toISOString()
-  const sender = { name: '陈经理', phone: '18000000001', address: '临平区示例产业园 1 号仓' }
   const receiver = { name: '仓库收货处', phone: '18000000002', address: '示例物流园 2 号卸货口' }
 
   return [

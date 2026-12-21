@@ -1,0 +1,1 @@
+function e(e){if(null==e||"string"==typeof e&&!e.trim())return"—";const i=Number(e);if(!Number.isFinite(i))return"—";const r=i.toFixed(2),t=r.indexOf(".");return t<0?`¥${r}`:`¥${r.slice(0,t).replace(/\B(?=(\d{3})+(?!\d))/g,",")}${r.slice(t)}`}export{e as f};

@@ -1,4 +1,6 @@
+import { runtimeFailure } from '@mobile-core/runtime-failure'
 import { parseLoginAccount } from '@mobile-core/account'
+import { authErrorCode, refreshGrantPath } from '@mobile-core/session-snapshot'
 import type { Session } from './types'
 
 const URL = (
@@ -47,12 +49,6 @@ export function userMessage(error: unknown, fallback = '请求失败，请稍后
   return error.networkMessage ?? fallback
 }
 
-function errorCode(value: unknown) {
-  if (!value || typeof value !== 'object') return ''
-  if ('error_code' in value && typeof value.error_code === 'string') return value.error_code
-  return 'code' in value && typeof value.code === 'string' ? value.code : ''
-}
-
 export function request<T>(path: string, data: object = {}, token?: string): Promise<T> {
   if (!hasSupabaseConfig) {
     return Promise.reject(new ApiError(0, '', '尚未配置货主服务，请联系管理员。'))
@@ -72,11 +68,11 @@ export function request<T>(path: string, data: object = {}, token?: string): Pro
         if (statusCode >= 200 && statusCode < 300) {
           resolve(body as T)
         } else {
-          reject(new ApiError(statusCode, errorCode(body)))
+          reject(new ApiError(statusCode, authErrorCode(body)))
         }
       },
-      fail({ errMsg }) {
-        const message = /domain list|合法域名/i.test(errMsg)
+      fail(failure) {
+        const message = runtimeFailure(failure) === 'domain'
           ? '小程序请求域名尚未配置，请联系管理员。'
           : '网络连接失败，请检查网络后重试。'
         reject(new ApiError(0, '', message))
@@ -120,7 +116,7 @@ export async function bindWechatPhoneCode(phoneCode: string, token: string) {
 }
 
 export const refreshToken = (refresh_token: string) =>
-  request<Session>('/auth/v1/token?grant_type=refresh_token', { refresh_token })
+  request<Session>(refreshGrantPath, { refresh_token })
 
 export const revokeSession = (token: string) => request<void>('/auth/v1/logout?scope=local', {}, token)
 

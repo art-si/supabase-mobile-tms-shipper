@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
-import { onShow } from '@dcloudio/uni-app'
 import { usePullDownRefresh } from '@mobile-core/pull-down-refresh'
 import { fetchStaffMessages, readStaffMessage, type StaffMessage } from '@/api/staff'
 import { userMessage } from '@/api/supabase'
 import type { OrderUpdate } from '@/api/types'
-import { usePageResource, useShipper } from '@/composables/useShipper'
+import { usePageResource, useShipmentRefresh, useShipper } from '@/composables/useShipper'
 import { usePageTheme } from '@/composables/usePageTheme'
 import { formatTime, openOrder, statusAppearance } from '@/utils/orders'
 import { workspaceUrl, WORKSPACES } from '@/utils/workspace'
@@ -31,7 +30,7 @@ type Message = { id: string; title: string; content: string; createdAt: string; 
   ({ order: OrderUpdate } | { staff: StaffMessage })
 
 const { theme, themeName } = usePageTheme()
-const { auth, demo, messages, readMessage, shipmentOwner, shipmentRevision } = useShipper()
+const { auth, demo, messages, readMessage, shipmentOwner } = useShipper()
 const filter = ref<'all' | 'unread'>('all')
 const unreadOnly = computed(() => filter.value === 'unread')
 const selected = ref<Message>()
@@ -43,7 +42,7 @@ const detailReadError = ref('')
 // #ifdef H5
 const backToList = ref<ElementTarget>()
 // #endif
-let shownRevision = -1
+
 
 const { data, busy, error, load, reset } = usePageResource<Message[]>(async () => {
   const rows = auth.staff
@@ -66,7 +65,7 @@ watch(shipmentOwner, () => {
   selected.value = undefined
   actionError.value = ''
   detailReadError.value = ''
-  shownRevision = -1
+  shipmentRefresh.invalidate()
   reset()
 }, { flush: 'sync' })
 
@@ -124,13 +123,10 @@ async function openRelated() {
 
 function refresh() {
   if (!auth.guard()) return Promise.resolve()
-  shownRevision = shipmentRevision.value
+  shipmentRefresh.markShown()
   return load()
 }
-onShow(() => {
-  if (shownRevision !== shipmentRevision.value) void refresh()
-  else auth.guard()
-})
+const shipmentRefresh = useShipmentRefresh(refresh)
 usePullDownRefresh(refresh, () => !selected.value && !busy.value && !marking.value.size)
 
 function choose(item: Message) {

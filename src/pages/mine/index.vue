@@ -7,7 +7,7 @@ import { usePageTheme } from '@/composables/usePageTheme'
 import { usePageResource, useShipper } from '@/composables/useShipper'
 import { MASTER_DATA, SETTLEMENT, openWorkspace, workspace, workspaceProduct, type WorkspaceKey } from '@/utils/workspace'
 import MobileAccountOverview from '@mobile-core/components/MobileAccountOverview.vue'
-import { THEME_PRESETS } from '@mobile-core/theme'
+import { themePreset } from '@mobile-core/theme'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileSectionHeading from '@mobile-core/components/MobileSectionHeading.vue'
 import MobileSignOutDialog from '@mobile-core/components/MobileSignOutDialog.vue'
@@ -19,7 +19,7 @@ import { isWechatPhoneLoginEnabled } from '@mobile-core/wechat-phone-login'
 import { hasSupabaseConfig } from '@/api/supabase'
 
 const { themeName, theme } = usePageTheme()
-const preset = computed(() => THEME_PRESETS.find(item => item.id === theme.preset) ?? THEME_PRESETS[0])
+const preset = computed(() => themePreset(theme.preset))
 const { auth, demo, profile } = useShipper()
 const logoutOpen = ref(false)
 const logoutLabel = computed(() => demo.value ? '退出演示' : '退出登录')

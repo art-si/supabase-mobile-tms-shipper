@@ -1,3 +1,4 @@
+import { onShow } from '@dcloudio/uni-app'
 import { computed, onScopeDispose, readonly, ref, shallowRef } from 'vue'
 import { createLatestRequest } from '@mobile-core/latest-request'
 import { demoApi } from '@/api/demo'
@@ -11,6 +12,20 @@ import { useAuthStore } from '@/stores/auth'
 
 const shipmentRevision = ref(0)
 const lastShipment = shallowRef<{ owner: string; receipt: OrderCreated }>()
+
+/** Do not reuse another account's list or reload an unchanged tab on every show. */
+export function useShipmentRefresh(refresh: () => Promise<void>) {
+  const auth = useAuthStore()
+  let shown: number | undefined
+  onShow(() => {
+    if (shown !== shipmentRevision.value) void refresh()
+    else auth.guard()
+  })
+  return {
+    invalidate() { shown = undefined },
+    markShown() { shown = shipmentRevision.value }
+  }
+}
 
 export function useShipper() {
   const auth = useAuthStore()
