@@ -10,6 +10,6 @@ export function createApp() {
   installHarmonyTextScale()
   // #endif
   const app = createSSRApp(App)
-  installMobilePlugins(app)
+  installMobilePlugins(app, { glassStorage: 'tms.shipper.display.v1' })
   return { app }
 }

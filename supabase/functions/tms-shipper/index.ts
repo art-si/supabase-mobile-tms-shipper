@@ -10,16 +10,12 @@ const actions = new Set([
   'profile', 'dashboard', 'list', 'detail', 'stations', 'create',
   'messages', 'read_message', 'saved_items', 'save_item', 'delete_item', 'statements', 'statements_page', 'statement_detail'
 ])
-const errors: Record<string, [number, string]> = {
-  42501: [403, 'SHIPPER_NOT_BOUND'],
-  P0002: [404, 'SHIPPER_ORDER_NOT_FOUND'],
-  PT404: [404, 'SHIPPER_RECORD_NOT_FOUND'],
-  22023: [400, 'SHIPPER_ORDER_INPUT'],
-  '22P02': [400, 'SHIPPER_ORDER_INPUT'],
-  '22007': [400, 'SHIPPER_ORDER_INPUT'],
-  PT409: [409, 'SHIPPER_REQUEST_USED'],
-  PT422: [422, 'SHIPPER_NUMBER_RULE']
-}
+// Forward only the public shipper contract. PostgreSQL authorization failures
+// do not identify an unbound shipper.
+const shipperCodes = new Set([
+  'SHIPPER_NOT_BOUND', 'SHIPPER_READ_ONLY', 'SHIPPER_ORDER_NOT_FOUND',
+  'SHIPPER_RECORD_NOT_FOUND', 'SHIPPER_ORDER_INPUT', 'SHIPPER_REQUEST_USED', 'SHIPPER_NUMBER_RULE'
+])
 
 const reply = (body: unknown, status = 200) => Response.json(body, { status, headers })
 
@@ -92,8 +88,10 @@ Deno.serve(async (request) => {
     })
     const data = await result.json()
     if (result.ok) return reply(data)
-    const failure = typeof data?.code === 'string' && Object.hasOwn(errors, data.code) ? errors[data.code] : undefined
-    if (failure) return reply({ code: failure[1] }, failure[0])
+    const code = data?.code
+    if (shipperCodes.has(code)) return reply({ code }, result.status)
+    if (code === '42501') return reply({ code: 'PERMISSION_DENIED' }, 403)
+    if (code === '22P02' || code === '22007' || code === '22023') return reply({ code: 'SHIPPER_ORDER_INPUT' }, 400)
     console.error('tms_shipper_mobile', input.action, result.status, data?.code)
   } catch (error) {
     console.error('tms_shipper_mobile connection failed', error instanceof Error ? error.name : 'unknown')
