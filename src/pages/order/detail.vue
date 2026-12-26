@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { showMobileNotice } from '@mobile-core/mobile-notice'
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { computed, ref } from 'vue'
 import { onLoad, onPullDownRefresh, onShow } from '@dcloudio/uni-app'
@@ -106,7 +107,7 @@ onPullDownRefresh(async () => {
 function copyNumber(number: string) {
   uni.setClipboardData({
     data: number,
-    fail: () => uni.showToast({ title: '复制失败，请长按订单号', icon: 'none' })
+    fail: () => showMobileNotice({ title: '复制失败，请长按订单号' })
   })
 }
 </script>

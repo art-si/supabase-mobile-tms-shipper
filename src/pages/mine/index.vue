@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
+import { useSceneMotion } from '@mobile-core/native-motion'
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { usePullDownRefresh } from '@mobile-core/pull-down-refresh'
 import { usePageTheme } from '@/composables/usePageTheme'
 import { usePageResource, useShipper } from '@/composables/useShipper'
-import { MASTER_DATA, SETTLEMENT, openWorkspace, workspace, workspaceProduct, type WorkspaceKey } from '@/utils/workspace'
+import { MASTER_DATA, SETTLEMENT, isBusinessKey, openWorkspace, workspace, workspaceProduct, type WorkspaceKey } from '@/utils/workspace'
 import MobileAccountOverview from '@mobile-core/components/MobileAccountOverview.vue'
 import { themePreset } from '@mobile-core/theme'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
@@ -19,6 +20,7 @@ import { isWechatPhoneLoginEnabled } from '@mobile-core/wechat-phone-login'
 import { hasSupabaseConfig } from '@/api/supabase'
 
 const { themeName, theme } = usePageTheme()
+const sceneMotion = useSceneMotion(() => 'mine')
 const preset = computed(() => themePreset(theme.preset))
 const { auth, demo, profile } = useShipper()
 const logoutOpen = ref(false)
@@ -28,7 +30,7 @@ const canBindWechatPhone = computed(() => isWechatPhoneLoginEnabled && hasSupaba
 const bindWechatPhone = (code: string) => auth.bindWechatPhone(code)
 const { data, error, busy, load } = usePageResource(async () => {
   if (!auth.staff) return profile()
-  await auth.loadStaffAccess()
+  await auth.loadStaffAccess(true)
   return { displayName: 'TMS 业务账号', customerName: '', tenantName: '' }
 }, '账号资料加载失败，请重新加载。')
 function accountLabel(value: string) {
@@ -58,6 +60,7 @@ function settings() { uni.navigateTo({ url: '/pages/settings/index' }) }
 function localPage(key: WorkspaceKey) {
   if (!auth.staff && (key === 'cargo' || key === 'address')) return '/pages/mine/saved?kind=' + key
   if (!auth.staff && key === 'customerSettlement') return '/pages/mine/statements'
+  if (auth.staff && isBusinessKey(key) && key !== 'driverSettlement') return '/pages/business/index?key=' + key
   if (key === 'driverSettlement') return '/pages/mine/driver-settlement'
   return ''
 }
@@ -73,7 +76,7 @@ function openFeature(key: WorkspaceKey) {
 <template>
   <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page shipper-page mobile-page mobile-business-account', themeName]">
     <MobileTopBar capsule="always" title="我的" :eyebrow="demo ? '演示模式' : undefined" />
-    <view class="shipper-content shipper-content--tabbed" role="main">
+    <view :style="sceneMotion" class="shipper-content shipper-content--tabbed" role="main">
       <MobileAccountOverview
         :name="accountName" :detail="accountDetail" :initials="Boolean(data?.displayName)"
         :loading="!data && !error" :error="error"

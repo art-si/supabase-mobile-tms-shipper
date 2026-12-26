@@ -262,7 +262,7 @@ function restoreDeleteFocus() {
             />
           </template>
           <text v-if="editorError" class="shipper-error" role="alert">{{ editorError }}</text>
-          <MobileAction class="tms-primary-action saved-edit-save" :aria-busy="saving" :disabled="saving" @click="save">
+          <MobileAction class="tms-primary-action saved-edit-save" tone="primary" block :aria-busy="saving" :disabled="saving" @click="save">
             {{ saving ? '正在保存…' : '保存' }}
           </MobileAction>
         </view>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
+import { useSceneMotion } from '@mobile-core/native-motion'
 import { computed, ref, watch } from 'vue'
 import MobileUsageGuide from '@mobile-core/components/MobileUsageGuide.vue'
 import { staffGuide } from '../../usage-guide'
@@ -29,6 +30,7 @@ import { watchMobilePageQuery } from '@mobile-core/watchMobilePageQuery'
 import { createLatestRequest } from '@mobile-core/latest-request'
 
 const { theme, themeName } = usePageTheme()
+const sceneMotion = useSceneMotion(() => 'order')
 const { auth, demo, list, showShipment, shipmentOwner } = useShipper()
 const filter = ref<OrderFilter>('all')
 const guideOpen = ref(false)
@@ -150,7 +152,7 @@ async function loadMore(automatic = false) {
     <MobileTopBar capsule="always" title="运单" :eyebrow="demo ? '演示模式' : undefined"
       :show-back="auth.staff && workspaceAccount()" :back-action="leaveWorkspace" back-label="返回工作台"
       :show-menu="auth.staff" menu-icon="message" menu-label="AI 使用指南" @menu="guideOpen = true" />
-    <view class="shipper-content shipper-content--tabbed" role="main">
+    <view :style="sceneMotion" class="shipper-content shipper-content--tabbed" role="main">
       <template v-if="!auth.staff">
         <view class="shipper-stack order-filters">
           <MobileSearch
@@ -181,7 +183,7 @@ async function loadMore(automatic = false) {
         >
           <MobileAction v-if="keyword || filter !== 'all'" variant="link" @click="resetFilters">清除筛选</MobileAction>
           <MobileAction
-            v-else-if="showShipment" class="tms-primary-action" @click="openShipmentForm"
+              v-else-if="showShipment" class="tms-primary-action" tone="primary" block @click="openShipmentForm"
           >我要发货</MobileAction>
         </MobileEmptyState>
       </template>

@@ -33,7 +33,12 @@ useNativeIconFont()
 @use '@mobile-core/styles/workspace.scss';
 @use '@mobile-core/styles/grouped-list.scss' as grouped-list;
 
+/* #ifdef MP-WEIXIN */
+@include mobile.apply('tms', $embed-body-font: false);
+/* #endif */
+/* #ifndef MP-WEIXIN */
 @include mobile.apply('tms');
+/* #endif */
 @include workspace.apply('shipper');
 @include grouped-list.styles();
 @include form.native-field-grid-cells;

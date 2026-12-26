@@ -34,11 +34,12 @@ test('dashboard distinguishes missing and invalid figures from an explicit zero'
   assert.deepEqual(items.map(row => row.unit), ['单', '', ''])
 })
 
-test('staff access rejects disabled or malformed rows', async () => {
+test('staff access rejects disabled or malformed rows and keeps only the workflow platform entry', async () => {
   const menus = {
     tms: [null, { type: 'menu', name: 'Orders' }, { type: 'directory', name: 'Hidden' },
       { type: 'menu', name: 'Closed', meta: { isEnable: true, is_enable: 0 } }],
-    fms: { type: 'menu', name: 'Invalid' }
+    fms: { type: 'menu', name: 'Invalid' },
+    platform: [{ type: 'menu', name: 'WorkflowWorkbench' }, { type: 'menu', name: 'Users' }]
   }
   const buttons = [null, { type: 'button', name: 'Legacy' },
     { type: 'button', name: 'Blocked', meta: { isEnable: false } },
@@ -51,6 +52,6 @@ test('staff access rejects disabled or malformed rows', async () => {
     .replace("import { request } from './supabase'",
       `const request = path => path.includes('button') ? ${JSON.stringify(buttons)} : ${JSON.stringify(menus)}`)
   const staff = await import('data:text/javascript,' + encodeURIComponent(code))
-  assert.deepEqual(await staff.fetchStaffMenus('token'), ['Orders'])
+  assert.deepEqual(await staff.fetchStaffMenus('token'), ['Orders', 'WorkflowWorkbench'])
   assert.deepEqual(await staff.fetchStaffButtons('token'), ['Legacy', 'Orders:View'])
 })

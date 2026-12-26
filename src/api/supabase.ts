@@ -2,6 +2,7 @@ import { runtimeFailure } from '@mobile-core/runtime-failure'
 import { parseLoginAccount } from '@mobile-core/account'
 import { authErrorCode, refreshGrantPath } from '@mobile-core/session-snapshot'
 import type { Session } from './types'
+import { numberRuleMessage } from '@/domain/number-rule'
 
 const URL = (
   // #ifdef MP-WEIXIN
@@ -49,14 +50,14 @@ export function userMessage(error: unknown, fallback = '请求失败，请稍后
   return error.networkMessage ?? fallback
 }
 
-export function request<T>(path: string, data: object = {}, token?: string): Promise<T> {
+export function request<T>(path: string, data: object = {}, token?: string, method: 'POST' | 'GET' = 'POST'): Promise<T> {
   if (!hasSupabaseConfig) {
     return Promise.reject(new ApiError(0, '', '尚未配置货主服务，请联系管理员。'))
   }
   return new Promise((resolve, reject) => {
     uni.request({
       url: `${URL}${path}`,
-      method: 'POST',
+      method,
       timeout: 15_000,
       header: {
         apikey: KEY,
@@ -68,7 +69,8 @@ export function request<T>(path: string, data: object = {}, token?: string): Pro
         if (statusCode >= 200 && statusCode < 300) {
           resolve(body as T)
         } else {
-          reject(new ApiError(statusCode, authErrorCode(body)))
+          reject(new ApiError(statusCode, authErrorCode(body),
+            path.startsWith('/rest/v1/rpc/') ? numberRuleMessage(body) : undefined))
         }
       },
       fail(failure) {

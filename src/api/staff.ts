@@ -2,10 +2,10 @@ import { enabledPermission } from '@mobile-core/permission-metadata'
 import { request } from './supabase'
 
 interface PermissionRow { name: string; type?: string; meta?: { authMark?: string } }
-const applications = ['tms', 'fms', 'vms']
+const applications = ['tms', 'fms', 'vms', 'platform']
 export const STAFF_PAGE_SIZE = 20
 
-function rpc<T>(token: string, fn: string, params: object = {}) {
+export function rpc<T>(token: string, fn: string, params: object = {}) {
   return request<T>(`/rest/v1/rpc/${fn}`, params, token)
 }
 
@@ -22,7 +22,8 @@ export async function fetchStaffMenus(token: string) {
   const result = await rpc<Record<string, PermissionRow[]>>(token, 'get_menus_for_current_applications', {
     p_app_codes: applications
   })
-  return applications.flatMap((app) => permissionNames(result?.[app], 'menu'))
+  return applications.flatMap((app) => permissionNames(result?.[app], 'menu')
+    .filter((name) => app !== 'platform' || name === 'WorkflowWorkbench'))
 }
 
 export async function fetchStaffButtons(token: string) {
@@ -116,4 +117,13 @@ export async function fetchDriverLedger(token: string, driverId: string, kind: D
   return { total, records: records.map((row): DriverLedgerRow => ({
     id: row.id, number: row.no, occurredOn: row.occurredOn, amount: row.amount, note: row.reason
   })) }
+}
+
+export type DriverHistory = 'orders' | 'qualification' | 'violation' | 'accident'
+export function fetchDriverHistory(token: string, driver: string, kind: DriverHistory, offset: number) {
+  const params = { p_driver_id: driver, p_from: offset, p_to: offset + STAFF_PAGE_SIZE - 1 }
+  const name = kind === 'orders' ? 'tms_list_current_driver_mainline_relations_secure'
+    : kind === 'qualification' ? 'tms_list_driver_mainline_qualifications_secure' : 'tms_list_driver_mainline_safety_secure'
+  return rpc<{ records: unknown; total: number; available?: boolean; linkedEmployee?: boolean }>(token, name,
+    kind === 'violation' || kind === 'accident' ? { ...params, p_kind: kind } : params)
 }

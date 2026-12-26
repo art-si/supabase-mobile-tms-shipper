@@ -23,7 +23,9 @@ const items = [
   { key: 'message', label: '消息', icon: 'message', url: '/pages/message/index' },
   { key: 'mine', label: '我的', icon: 'user', url: '/pages/mine/index' }
 ]
-const visibleItems = computed(() => auth.staff ? items.filter(({ key }) => key !== 'home') : items)
+const visibleItems = computed(() => auth.staff ? items
+  .filter(({ key }) => (key !== 'home' || auth.hasBusiness) && (key !== 'order' || auth.hasTransport))
+  .map(item => item.key === 'home' ? { ...item, label: '工作台' } : item) : items)
 </script>
 
 <template>

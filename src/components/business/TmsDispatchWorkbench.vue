@@ -50,7 +50,7 @@ void load()
     <MobileSegmented
       v-if="options.length"
       :model-value="mode" :options="options"
-      label="配载状态" single-row @update:model-value="select"
+      label="配载状态" single-row surface="hybrid" @update:model-value="select"
     />
     <view v-if="options.length" class="dispatch-list-heading">
       <text v-if="!busy && !error" class="shipper-copy" role="status">共 {{ total }} 张运单</text>

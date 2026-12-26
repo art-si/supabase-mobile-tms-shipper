@@ -4,6 +4,9 @@ import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import parcelRoute from './parcel-route.svg?raw'
+// #ifdef APP-HARMONY
+import { asciiBase64 } from '@mobile-core/native-glass-glyph'
+// #endif
 import MobileAuthMark from '@mobile-core/components/MobileAuthMark.vue'
 import MobileLogin from '@mobile-core/components/MobileLogin.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
@@ -20,8 +23,17 @@ const fromWorkspace = workspaceAccount()
 const useShipperLogin = ref(false)
 const { theme, themeName } = usePageTheme()
 const mark = staticAsset('favicon.svg')
-const backdrop = computed(() => 'data:image/svg+xml;charset=utf-8,' +
-  encodeURIComponent(parcelRoute.replaceAll('currentColor', theme.mapColor)))
+const backdrop = computed(() => {
+  const svg = parcelRoute.replaceAll('currentColor', theme.mapColor)
+  // #ifdef APP-HARMONY
+  // Give the native SVG decoder a 2× raster size for the 270 × 180 viewBox.
+  const sized = svg.replace('<svg ', '<svg width="540" height="360" ')
+  return 'data:image/svg+xml;base64,' + asciiBase64(sized)
+  // #endif
+  // #ifndef APP-HARMONY
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
+  // #endif
+})
 const brand = computed(() => ({
   name: 'TMS',
   badge: '货主端',
@@ -35,7 +47,7 @@ function handleLocalError(cause: unknown) {
 }
 
 function goHome() {
-  uni.reLaunch({ url: auth.staff ? '/pages/order/index' : '/pages/home/index' })
+  uni.reLaunch({ url: auth.staff && !auth.hasBusiness ? '/pages/order/index' : '/pages/home/index' })
 }
 
 onShow(() => {

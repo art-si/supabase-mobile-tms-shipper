@@ -464,7 +464,7 @@ async function submit() {
       class="mobile-dock mobile-dock--sticky" aria-label="发货委托操作"
       :style="keyboardInset ? { bottom: keyboardInset + 'px' } : undefined">
       <text v-if="submitError" id="submit-error" class="mobile-dock__note mobile-dock__note--error" role="alert">{{ submitError }}</text>
-      <MobileAction class="tms-primary-action mobile-dock__action" :aria-busy="saving" :disabled="saving" @click="submit">
+      <MobileAction class="tms-primary-action mobile-dock__action" tone="primary" block :aria-busy="saving" :disabled="saving" @click="submit">
         {{ saving ? '正在提交…' : '提交发货委托' }}
       </MobileAction>
     </view>

@@ -6,16 +6,43 @@
   "pages": [
     { "path": "pages/login/index" },
     { "path": "pages/home/index", "style": { "enablePullDownRefresh": true } },
-    { "path": "pages/order/index", "style": { "enablePullDownRefresh": true } },
-    { "path": "pages/order/create" },
-    { "path": "pages/order/detail", "style": { "enablePullDownRefresh": true } },
     { "path": "pages/message/index", "style": { "enablePullDownRefresh": true } },
-    { "path": "pages/mine/saved", "style": { "enablePullDownRefresh": true } },
-    { "path": "pages/mine/statements", "style": { "enablePullDownRefresh": true } },
-    { "path": "pages/mine/driver-settlement", "style": { "enablePullDownRefresh": true } },
     { "path": "pages/workspace/index" },
-    { "path": "pages/mine/index", "style": { "enablePullDownRefresh": true } },
     { "path": "pages/settings/index" }
+  ],
+  "subPackages": [
+    {
+      "root": "pages/mine",
+      "pages": [
+        { "path": "index", "style": { "enablePullDownRefresh": true } },
+        { "path": "saved", "style": { "enablePullDownRefresh": true } },
+        { "path": "statements", "style": { "enablePullDownRefresh": true } },
+        { "path": "driver-settlement", "style": { "enablePullDownRefresh": true } }
+      ]
+    },
+    {
+      "root": "pages/business",
+      "pages": [
+        { "path": "index", "style": { "enablePullDownRefresh": true } },
+        { "path": "expense" }
+      ]
+    },
+    {
+      "root": "pages/finance",
+      "pages": [{ "path": "index" }, { "path": "setup" }]
+    },
+    {
+      "root": "pages/settlement",
+      "pages": [{ "path": "index" }, { "path": "reimburse" }]
+    },
+    {
+      "root": "pages/order",
+      "pages": [
+        { "path": "index", "style": { "enablePullDownRefresh": true } },
+        { "path": "create" },
+        { "path": "detail", "style": { "enablePullDownRefresh": true } }
+      ]
+    }
   ],
   "globalStyle": {
     "navigationStyle": "custom",

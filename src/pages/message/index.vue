@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
+import { useSceneMotion } from '@mobile-core/native-motion'
 import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import { usePullDownRefresh } from '@mobile-core/pull-down-refresh'
 import { fetchStaffMessages, readStaffMessage, type StaffMessage } from '@/api/staff'
@@ -8,7 +9,7 @@ import type { OrderUpdate } from '@/api/types'
 import { usePageResource, useShipmentRefresh, useShipper } from '@/composables/useShipper'
 import { usePageTheme } from '@/composables/usePageTheme'
 import { formatTime, openOrder, statusAppearance } from '@/utils/orders'
-import { workspaceUrl, WORKSPACES } from '@/utils/workspace'
+import { openBusiness, workspaceUrl, WORKSPACES } from '@/utils/workspace'
 import TmsAction from '@mobile-core/components/MobileAction.vue'
 import MobileSegmented from '@mobile-core/components/MobileSegmented.vue'
 import MobileEmptyState from '@mobile-core/components/MobileEmptyState.vue'
@@ -30,6 +31,7 @@ type Message = { id: string; title: string; content: string; createdAt: string; 
   ({ order: OrderUpdate } | { staff: StaffMessage })
 
 const { theme, themeName } = usePageTheme()
+const sceneMotion = useSceneMotion(() => 'message')
 const { auth, demo, messages, readMessage, shipmentOwner } = useShipper()
 const filter = ref<'all' | 'unread'>('all')
 const unreadOnly = computed(() => filter.value === 'unread')
@@ -91,7 +93,9 @@ const markingSelected = computed(() => selected.value && marking.value.has(messa
 const orderNotice = computed(() => selected.value && 'staff' in selected.value
   && selected.value.staff.routePath === WORKSPACES.open.path
   && !selected.value.staff.routeQuery?.id && !selected.value.staff.routeQuery?.orderId && auth.permits('open'))
-const staffLink = computed(() => selected.value && 'staff' in selected.value && selected.value.staff.routePath
+const approvalNotice = computed(() => selected.value && 'staff' in selected.value && auth.permits('approval')
+  && selected.value.staff.routePath === WORKSPACES.approval.path)
+const staffLink = computed(() => !approvalNotice.value && selected.value && 'staff' in selected.value && selected.value.staff.routePath
   ? workspaceUrl(selected.value.staff.routePath, selected.value.staff.routeQuery) : '')
 
 // #ifdef MP-WEIXIN
@@ -181,7 +185,7 @@ async function retrySelectedRead() {
   <!-- #endif -->
   <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page shipper-page', themeName]">
     <MobileTopBar capsule="always" title="消息" :eyebrow="demo ? '演示模式' : undefined" />
-    <view class="shipper-content shipper-content--tabbed" role="main">
+    <view :style="sceneMotion" class="shipper-content shipper-content--tabbed" role="main">
       <text v-if="actionError" class="shipper-error" role="alert">{{ actionError }}</text>
       <template v-if="selected">
         <view class="card shipper-card shipper-stack">
@@ -191,6 +195,7 @@ async function retrySelectedRead() {
           </view>
           <text class="message-time">{{ formatTime(selected.createdAt, true) }}</text>
           <text class="message-content">{{ selected.content || '暂无消息详情。' }}</text>
+          <TmsAction v-if="approvalNotice" class="shipper-inline" @click="openBusiness('approval')">进入审批工作台</TmsAction>
           <text v-if="orderNotice" class="shipper-copy">需要开单时，请在移动 TMS 打开「发货开单」。</text>
           <!-- #ifdef H5 -->
           <a v-if="staffLink" :href="staffLink" target="_blank" rel="noopener noreferrer" class="message-link">查看关联业务</a>
@@ -204,7 +209,7 @@ async function retrySelectedRead() {
           :message="detailReadError" retry-text="重试标记已读" @retry="retrySelectedRead" />
       </template>
       <template v-else>
-        <MobileSegmented v-model="filter" class="message-filters" :options="messageOptions" label="消息筛选" single-row />
+        <MobileSegmented v-model="filter" class="message-filters" :options="messageOptions" label="消息筛选" single-row surface="hybrid" />
         <TmsPageSkeleton v-if="(busy && !data) || error" compact label="正在加载消息…" :error="error" @retry="refresh" />
         <view v-else-if="visible.length" class="mobile-group">
           <TmsAction

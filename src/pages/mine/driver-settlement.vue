@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { computed, ref, watch } from 'vue'
-import { onShow } from '@dcloudio/uni-app'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 // #ifndef H5
 import { onReachBottom } from '@dcloudio/uni-app'
 // #endif
 import { usePullDownRefresh } from '@mobile-core/pull-down-refresh'
-import { fetchDriverLedger, fetchReconciliationDrivers, STAFF_PAGE_SIZE, type DriverLedgerKind, type ReconciliationDriver } from '@/api/staff'
+import { rpc, fetchDriverLedger, fetchReconciliationDrivers, STAFF_PAGE_SIZE, type DriverLedgerKind, type ReconciliationDriver } from '@/api/staff'
 import { useOffsetList } from '@mobile-core/offset-list'
 import { userMessage } from '@/api/supabase'
 import { usePageTheme } from '@/composables/usePageTheme'
@@ -39,13 +39,23 @@ const category = ref<DriverLedgerKind>('waybill')
 const visibleCategories = computed(() => categories.filter((item) => auth.demo || auth.staffButtons.includes(item.permission)))
 const categoryOptions = computed(() => visibleCategories.value.map(({ key, label }) => ({ value: key, label })))
 
-const drivers = useOffsetList(async (offset) => {
+let initialDriver = ''
+onLoad(query => { if (typeof query?.driver === 'string') initialDriver = query.driver })
+const drivers = useOffsetList<ReconciliationDriver>(async (offset, current) => {
   const query = keyword.value
-  await auth.loadStaffAccess()
+  await auth.loadStaffAccess(offset === 0)
+  if (!current()) return
   if (!auth.permits('driverSettlement')) return { records: [], total: 0 }
   if (auth.demo) {
     const rows = [{ id: 'demo-driver', driver_name: '演示司机' }].filter((item) => item.driver_name.includes(query))
     return { records: rows, total: rows.length }
+  }
+  if (initialDriver && !offset) {
+    const record = await auth.authenticated(token => rpc<ReconciliationDriver>(token, 'tms_get_driver_secure', { p_id: initialDriver }))
+    if (!current()) return
+    if (!record || record.id !== initialDriver) throw new Error('Driver unavailable')
+    initialDriver = ''
+    choose(record)
   }
   return auth.authenticated((token) => fetchReconciliationDrivers(token, query, offset))
 }, STAFF_PAGE_SIZE, (cause, more) => userMessage(cause, more ? '无法加载更多司机。' : '司机资料加载失败。'))
@@ -60,10 +70,12 @@ const ledger = useOffsetList(async (offset) => {
       total: 1, records: [{ id: 'demo-cost', number: 'FY-DEMO-001', occurredOn: '2026-11-14', amount: 85.5, note: '过路费', waybillNo: 'YD-DEMO-001-01' }]
     } : { records: [], total: 0 }
   }
+  if (!offset) await auth.loadStaffAccess(true)
+  if (!auth.permits('driverSettlement') || !visibleCategories.value.some(item => item.key === kind)) return { records: [], total: 0 }
   return auth.authenticated((token) => fetchDriverLedger(token, id, kind, offset))
 }, STAFF_PAGE_SIZE, (cause, more) => userMessage(cause, more ? '无法加载更多费用记录。' : '费用流水加载失败。'))
 const activeResource = computed(() => driver.value ? ledger : drivers)
-onShow(() => { if (auth.guard() && !driver.value) void drivers.reload(true) })
+onShow(() => { if (auth.guard()) void activeResource.value.reload() })
 usePullDownRefresh(() => auth.guard() ? activeResource.value.reload(true) : undefined,
   () => !searchPending.value && !activeResource.value.busy.value)
 watch(() => auth.session?.user.id, () => {
@@ -77,6 +89,7 @@ onReachBottom(() => { if (!searchPending.value) void activeResource.value.append
 
 function search(next: string) {
   if (drivers.busy.value && keyword.value === next) return
+  initialDriver = ''
   keyword.value = next
   drivers.reset()
   void drivers.reload()
@@ -159,7 +172,7 @@ function loadCategory(key: DriverLedgerKind) {
           </view>
         </view>
         <MobileSegmented
-          v-if="categoryOptions.length" class="ledger-filter"
+          v-if="categoryOptions.length" class="ledger-filter" surface="hybrid"
           :model-value="category" :options="categoryOptions" label="费用类型" :single-row="categoryOptions.length <= 3"
           @update:model-value="loadCategory"
         />

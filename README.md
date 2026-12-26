@@ -14,6 +14,67 @@
 | 我的 · 基础数据 | 货主管理自己的常用货物、地址。员工按授权进入货物、常用地址、司机、线路、车辆、挂车管理。 |
 | 我的 · 业务结算 | 货主查看本企业已确认的客户对账单和明细。员工可按司机核对运单费用、借款、还款和报销，按授权进入客户对账、承运商对账和运单费用工作台。 |
 
+## 员工移动工作台
+
+使用与 Web Pro 同一项目的员工账号。H5 和微信共用页面及接口。绑定货主优先进入原货主流程。只具备配载等原运输权限的员工仍从运单页进入。具有下列任一功能的员工进入「工作台」，空分类自动隐藏。
+
+| 分类 | 手机端操作 | 数据和授权 |
+| --- | --- | --- |
+| 业务 · 流程审批 | 查看待我审批、我已处理、我发起的流程，核对业务快照，填写意见，同意或驳回 | 平台 WorkflowWorkbench 菜单。本人任务按 sys_user.id 过滤，处理调用 act_workflow_task。驳回需填写原因 |
+| 业务 · 运输管理 | 查看已签收和已完成运输单、回单图片、司机关联车辆、驾照到期日、出车、资质、违章与事故，进入司机对账 | TmsDeliveryManagement、TmsDriverQuery 及对应查看权限 |
+| 财务 · 人人费用 | 出差、借款、报销、还款制单，编辑费用草稿，提交审批。可从出差单发起报销、从借款单发起报销或还款 | 按单据核对查看、新增、编辑、删除明细、下推及支付等权限。支持多条明细、费用归属、项目、税额、多个收款账户及凭证 |
+| 财务 · 应付款管理 | 付款申请单、付款单、财务应付单制单、提审、审核。按申请生成付款单，补填付款账户，登记付款，匹配应付核销 | 付款申请使用 FinancePayableApplication，独立于承运商付款申请。核销还需 FinancePayableWriteoff 权限 |
+| 财务 · 应收款管理 | 收款单、财务应收单制单、提审、审核。确认到账及收款核销 | 使用 FinanceReceiptWriteoff 授权，财务应收单入口还检查该单据的核销权限 |
+| 财务 · 业务结算 | 客户与承运商对账制单、发票登记和关联、运单费用录入、转报销及付款。可查询司机费用和借还款流水、运单利润 | 对账、发票、费用草稿可提审。司机各类流水分别授权。金额按字段授权显示，隐藏金额不会当成零 |
+| 经营 · 经营决策 | 月度经营总览、应收跟踪、单车和线路盈亏、司机投产出、订单和客户毛利、经营风险 | 逐张报表按对应菜单开放。调用 tms_management_report，默认当月截至今日。区间汇总取服务端结果 |
+
+列表支持搜索、刷新、分页。审批、签收与回单、司机综合查询和经营报表在前台列表首屏每 30 秒重新拉取，展开详情或加载多页后暂停自动刷新。提交动作前重新检查授权，提交结果不确定时先回查列表。没有在客户端新增角色、审批流定义或账务规则。
+
+### 财务办理
+
+- 在报销单内按申请人选择可冲借款，冲抵金额不能超过借款可用额和报销合计。全额冲抵时无需收款账户，部分冲抵时按净额分配收款账户。归还借款则走还款单，收款后由服务端更新余额。
+- 付款和到账沿用 Web Pro 的资金流水登记。完成银行操作后再核对单据、账户尾号、日期和金额并确认。移动端不向银行发起转账。模拟账和真实账分开处理。网络异常且结果不明时，回列表核对后再决定是否重新办理。
+- 核销从已审核的应收应付单或已确认的收付款单进入。选择对应明细、核销日期及金额，按服务端可用余额和账套等规则复核，支持部分核销。跨币种、跨客户和批量调账仍用 Web Pro。
+- 附件使用 Web Pro 的 attachments 存储桶和 sys_attachment。单文件上限 20 MB，按企业与内容摘要去重，支持 JPG、PNG、WebP、GIF、PDF、Word 和 Excel，图片凭证只收图片。附件在选择后上传，删除关联或放弃单据不删除资源库文件。当前存储桶为公开读，持链接可查看，请勿上传未经脱敏的敏感资料。微信代理需支持二进制上传，并配置请求、下载域名。
+
+配置 VITE_TMS_WEB_URL 后可用列表下方的 Web 入口。出差行程区划源自 Web Pro 的 public/data/pca-code.json。微信将业务、财务、结算、我的、运单拆为分包，既有入口地址不变。
+
+### 隔离回归
+
+在本应用目录用 PowerShell 执行。验证命令使用独立输出和无效的测试域名。浏览器拦截模拟接口，不产生实际审批、资金操作或业务单据。
+
+~~~powershell
+$env:VITE_SUPABASE_URL = 'https://qa-logistics.invalid'
+$env:VITE_SUPABASE_MP_URL = $env:VITE_SUPABASE_URL
+$env:VITE_SUPABASE_KEY = 'sb_publishable_qa_workflow'
+$env:VITE_ENABLE_DEMO = 'true'
+$env:VITE_TMS_DEMO_WEB_URL = 'https://web-fixture.invalid'
+pnpm typecheck
+pnpm exec mobile-pro uni build -p h5 --outDir dist/qa-business-h5
+pnpm exec mobile-pro uni build -p mp-weixin --outDir dist/qa-business-mp-weixin
+node scripts/business-h5.mjs
+node scripts/check-weixin-build.mjs
+node --test scripts/expense.test.mjs scripts/finance.test.mjs scripts/settlement.test.mjs scripts/workspace.test.mjs
+node scripts/expense-h5.mjs
+node scripts/finance-h5.mjs
+node scripts/settlement-h5.mjs
+$env:TMS_SMOKE_BUILD = (Resolve-Path 'dist/qa-business-h5').Path
+node scripts/smoke-h5.mjs
+~~~
+
+正式联调需使用已授权的测试租户，以 Web 核对单据、流程历史、报表区间及金额掩码。在微信开发者工具和真机上检查分包加载、合法域名、键盘、返回和附件预览。不可将上述测试配置用于发布。
+
+### 2026-12-26 分阶段验收记录
+
+| 阶段 | 本地验收结果 |
+| --- | --- |
+| 业务规则 | 14 项单元测试通过，覆盖单据权限、金额精度、冲借款、付款及核销等校验。主仓 19 项抽屉、系统返回和视口测试通过。 |
+| 移动 H5 | Chrome 模拟触控，覆盖 320、375、390、440 像素宽度和深浅色。使用模拟接口验证员工审批、费用、应收应付、业务结算，含附件上传与去重、部分冲抵、全额冲抵、部分核销、超额拦截、余额变化、权限收回及结果不明时停止重复提交。 |
+| 退出和导航 | 员工账号在 320 像素暗色界面取消退出后会话保留，确认仅发一次退出请求。货主演示在连续选择站点、地址和货物后检查退出确认框、键盘焦点循环、Esc 返回、点击遮罩及退出回登录页。公共抽屉相关的 15 个应用通过类型检查和隔离 H5 构建。货主、员工工作台和运输员工三个入口均检查底栏各按钮、触摸滚动、末项可见及返回后恢复滚动。 |
+| 微信小程序 | 构建通过，17 个页面的 JS、WXML、JSON 及页面注册通过产物检查。主包 982,644 字节，5 个分包均小于 2 MiB。此项仅验证编译产物。 |
+
+本轮未用生产数据制单或收付款，未做微信、安卓或鸿蒙真机验收。H5 证据来自浏览器自动化。
+
 ## 本地运行
 
 开发和构建使用 [supabase-mobile-pro](https://gitee.com/art-si/supabase-mobile-pro) 的公共组件和样式。单独检出时，`pnpm install` 会从 Gitee 下载锁定提交的主仓源码包。在主仓的 `modules/` 中开发时会使用主仓源码，也可用 `MOBILE_PRO_ROOT` 指定联调目录。

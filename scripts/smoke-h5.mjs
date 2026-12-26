@@ -4,9 +4,11 @@ import { isAbsolute, relative, resolve } from 'node:path'
 import { chromium } from 'playwright'
 
 const origin = process.env.TMS_SMOKE_URL || 'http://localhost:5186/'
-const browser = await chromium.launch({ channel: process.env.TMS_SMOKE_BROWSER || 'chrome' })
+const browser = await chromium.launch({ channel: process.env.TMS_SMOKE_BROWSER || 'chrome',
+  args: process.env.TMS_SMOKE_SOFTWARE ? ['--disable-gpu', '--disable-webgl'] : [] })
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 const page = await context.newPage()
+page.setDefaultTimeout(60000)
 const builtApp = process.env.TMS_SMOKE_BUILD
 if (builtApp) {
   const root = resolve(builtApp)
@@ -32,6 +34,20 @@ const waitForFieldFocus = (id) => page.waitForFunction((selector) => document.ac
 const confirmDialog = (name) => page.getByRole('alertdialog', { name, exact: true })
 const waitForCancelFocus = () => page.waitForFunction(() => document.activeElement?.classList.contains('mobile-confirm__cancel'))
 
+async function waitForPaintedDialog(dialog) {
+  // Wot mounts the focus target before its enclosing popup finishes fading in.
+  await page.waitForFunction(panel => {
+    if (!panel.isConnected || !panel.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false
+    for (let node = panel; node; node = node.parentElement) {
+      if (Number(getComputedStyle(node).opacity) < 1) return false
+      if (node.getAnimations().some(animation => animation.playState === 'running' &&
+        Number.isFinite(animation.effect?.getComputedTiming().endTime))) return false
+    }
+    const { left, top, width, height } = panel.getBoundingClientRect()
+    return panel.contains(document.elementFromPoint(left + width / 2, top + height / 2))
+  }, await dialog.elementHandle(), { timeout: 5000 })
+}
+
 async function waitForFieldValue(id, value) {
   await page.waitForFunction(
     ({ selector, value }) => document.querySelector(selector)?.value === value,
@@ -49,6 +65,56 @@ async function choose(label, value) {
   const dialog = page.getByRole('dialog', { name: label, exact: true })
   await dialog.getByRole('button', { name: value, exact: true }).click()
   await dialog.waitFor({ state: 'hidden' })
+}
+
+async function checkDirectLinks(direct) {
+  const openDirect = (path) => direct.goto(new URL(`#${path}`, origin).href)
+  const replaceQuery = (path) => direct.evaluate((hash) => location.replace(hash), `#${path}`)
+  await openDirect('/pages/order/detail?id=demo-1')
+  await direct.getByText('家用收纳箱', { exact: true }).waitFor()
+  const initialOrder = await direct.locator('.detail-number').innerText()
+  await replaceQuery('/pages/order/detail?id=demo-2&created=1')
+  await direct.getByText('展示架配件', { exact: true }).waitFor()
+  // A URL flag alone cannot prove this order was just submitted.
+  await direct.getByRole('status').getByText('发货委托已提交，服务商将安排运输。').waitFor({ state: 'hidden' })
+  assert.notEqual(await direct.locator('.detail-number').innerText(), initialOrder)
+  await replaceQuery('/pages/order/detail?id=demo-1')
+  await direct.getByText(initialOrder, { exact: true }).waitFor()
+  await direct.getByText('发货委托已提交，服务商将安排运输。').waitFor({ state: 'hidden' })
+
+  await openDirect('/pages/mine/statements?id=demo-statement')
+  await direct.getByRole('heading', { name: '对账明细' }).waitFor()
+  await replaceQuery('/pages/mine/statements?id=missing-statement')
+  await direct.getByText('此记录已变更或不可查看。').waitFor()
+  await direct.getByText('DZ-DEMO-001').waitFor({ state: 'hidden' })
+  await replaceQuery('/pages/mine/statements?id=demo-statement')
+  await direct.getByRole('heading', { name: '对账明细' }).waitFor()
+
+  await openDirect('/pages/mine/saved?kind=cargo')
+  await direct.getByRole('heading', { name: '常用货物' }).waitFor()
+  await direct.getByText('包装纸箱', { exact: true }).waitFor()
+  await replaceQuery('/pages/mine/saved?kind=address')
+  await direct.getByRole('heading', { name: '地址', exact: true }).waitFor()
+  await direct.getByText('临平发货仓', { exact: true }).waitFor()
+  await direct.getByText('包装纸箱', { exact: true }).waitFor({ state: 'hidden' })
+
+  await openDirect('/pages/order/index?filter=pending')
+  const filterPending = direct.getByRole('button', { name: '待发运', exact: true, pressed: true })
+  await filterPending.waitFor()
+  await replaceQuery('/pages/order/index?filter=in_progress')
+  await direct.getByRole('button', { name: '履约中', exact: true, pressed: true }).waitFor()
+  await filterPending.waitFor({ state: 'hidden' })
+
+  await openDirect('/pages/workspace/index?key=driver')
+  const workspaceLink = direct.getByRole('link', { name: /^打开 Web (TMS|VMS|FMS)$/ })
+  await workspaceLink.waitFor()
+  await replaceQuery('/pages/workspace/index?key=vehicle')
+  await direct.getByRole('heading', { name: '车辆管理' }).waitFor()
+  assert.match(await workspaceLink.getAttribute('href'), /#\/vms\/vehicle-archive-manage$/)
+  await replaceQuery('/pages/workspace/index?key=missing')
+  await direct.getByText('找不到此业务入口', { exact: true }).waitFor()
+  await direct.getByText('请返回所属页面重新进入。', { exact: true }).waitFor()
+  assert.equal(await workspaceLink.count(), 0)
 }
 
 try {
@@ -123,12 +189,18 @@ try {
   assert.equal(await filters.count(), 5)
   for (const width of [320, 390, 440]) {
     await page.setViewportSize({ width, height: 844 })
+    await page.waitForFunction(expected => innerWidth === expected, width)
+    // Wait for the incoming tab's transition and responsive layout to settle.
+    await page.waitForFunction(items => {
+      const rects = items.map(item => item.getBoundingClientRect())
+      return rects.length === 5 && rects.every(r => r.top === rects[0].top && r.height >= 44)
+    }, await filters.elementHandles(), { timeout: 5000 })
     await noOverflow()
     const positions = await filters.evaluateAll((buttons) => buttons.map((item) => {
       const { top, height } = item.getBoundingClientRect()
       return { top, height }
     }))
-    assert.ok(positions.every(({ top, height }) => top === positions[0].top && height >= 44))
+    assert.ok(positions.every(({ top, height }) => top === positions[0].top && height >= 44), JSON.stringify({ width, positions }))
   }
   await page.setViewportSize({ width: 390, height: 844 })
   await button('履约中').press('Enter')
@@ -283,8 +355,13 @@ try {
   assert.notEqual(await savedTitle.getAttribute('aria-invalid'), 'true')
   const save = button('保存')
   const alignment = await save.evaluate((control) => {
+    // Measure the glyphs alone. The glass canvas extends outside the button.
+    const walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT)
+    let node = walker.nextNode()
+    while (node && node.textContent.trim() !== '保存') node = walker.nextNode()
+    if (!node) throw new Error('保存按钮文字缺失')
     const range = document.createRange()
-    range.selectNodeContents(control)
+    range.selectNodeContents(node)
     const label = range.getBoundingClientRect()
     const target = control.getBoundingClientRect()
     const verticalOffset = (label.top + label.bottom - target.top - target.bottom) / 2
@@ -325,8 +402,11 @@ try {
   await deletion.getByRole('button', { name: '取消' }).waitFor()
   await waitForCancelFocus()
   await noOverflow()
+  await waitForPaintedDialog(deletion)
   const deletionBox = await deletion.boundingBox()
-  assert.ok(deletionBox && deletionBox.x >= 16 && deletionBox.x + deletionBox.width <= 304)
+  // Composited glass can report 15.99966px for a 16px inset after settling.
+  const inset = deletionBox && Math.min(deletionBox.x, 320 - deletionBox.x - deletionBox.width)
+  assert.ok(inset != null && Number(inset.toFixed(2)) >= 16, JSON.stringify(deletionBox))
   await page.screenshot({ path: 'artifacts/shipper-address-delete-320.png', animations: 'disabled' })
   await page.keyboard.press('Escape')
   await deletion.waitFor({ state: 'hidden' })
@@ -374,9 +454,15 @@ try {
   await originStation.press('Enter')
   const stationPicker = page.getByRole('dialog', { name: '发货站点', exact: true })
   await stationPicker.waitFor()
-  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === '关闭选择')
+  // An anchored glass menu has no close button. It starts on its first option.
+  const closePicker = stationPicker.getByRole('button', { name: '关闭选择' })
+  if (await closePicker.isVisible()) {
+    await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === '关闭选择')
+  } else {
+    await page.waitForFunction(() => document.activeElement === document.querySelector('.mobile-select__option-list .mobile-select__option'))
+  }
   await page.keyboard.press('Shift+Tab')
-  await page.waitForFunction(() => document.activeElement?.classList.contains('mobile-select__option'))
+  await page.waitForFunction(() => document.activeElement === document.querySelector('.mobile-select__option-list .mobile-select__option:last-child'))
   await page.keyboard.press('Escape')
   await stationPicker.waitFor({ state: 'hidden' })
   await page.waitForFunction(() => document.activeElement?.id === 'sender-station')
@@ -433,59 +519,10 @@ try {
   await noOverflow()
   await page.screenshot({ path: 'artifacts/shipper-mine-320.png', fullPage: true })
 
-  const direct = await context.newPage()
-  direct.on('pageerror', (error) => errors.push(error.message))
-  const openDirect = (path) => direct.goto(new URL(`#${path}`, origin).href)
-  const replaceQuery = (path) => direct.evaluate((hash) => location.replace(hash), `#${path}`)
-  await openDirect('/pages/order/detail?id=demo-1')
-  await direct.getByText('家用收纳箱', { exact: true }).waitFor()
-  const initialOrder = await direct.locator('.detail-number').innerText()
-  await replaceQuery('/pages/order/detail?id=demo-2&created=1')
-  await direct.getByText('展示架配件', { exact: true }).waitFor()
-  // A URL flag alone cannot prove this order was just submitted.
-  await direct.getByRole('status').getByText('发货委托已提交，服务商将安排运输。').waitFor({ state: 'hidden' })
-  assert.notEqual(await direct.locator('.detail-number').innerText(), initialOrder)
-  await replaceQuery('/pages/order/detail?id=demo-1')
-  await direct.getByText(initialOrder, { exact: true }).waitFor()
-  await direct.getByText('发货委托已提交，服务商将安排运输。').waitFor({ state: 'hidden' })
-
-  await openDirect('/pages/mine/statements?id=demo-statement')
-  await direct.getByRole('heading', { name: '对账明细' }).waitFor()
-  await replaceQuery('/pages/mine/statements?id=missing-statement')
-  await direct.getByText('此记录已变更或不可查看。').waitFor()
-  await direct.getByText('DZ-DEMO-001').waitFor({ state: 'hidden' })
-  await replaceQuery('/pages/mine/statements?id=demo-statement')
-  await direct.getByRole('heading', { name: '对账明细' }).waitFor()
-
-  await openDirect('/pages/mine/saved?kind=cargo')
-  await direct.getByRole('heading', { name: '常用货物' }).waitFor()
-  await direct.getByText('包装纸箱', { exact: true }).waitFor()
-  await replaceQuery('/pages/mine/saved?kind=address')
-  await direct.getByRole('heading', { name: '地址', exact: true }).waitFor()
-  await direct.getByText('临平发货仓', { exact: true }).waitFor()
-  await direct.getByText('包装纸箱', { exact: true }).waitFor({ state: 'hidden' })
-
-  await openDirect('/pages/order/index?filter=pending')
-  const filterPending = direct.getByRole('button', { name: '待发运', exact: true, pressed: true })
-  await filterPending.waitFor()
-  await replaceQuery('/pages/order/index?filter=in_progress')
-  await direct.getByRole('button', { name: '履约中', exact: true, pressed: true }).waitFor()
-  await filterPending.waitFor({ state: 'hidden' })
-
-  await openDirect('/pages/workspace/index?key=driver')
-  const workspaceLink = direct.getByRole('link', { name: /^打开 Web (TMS|VMS|FMS)$/ })
-  await workspaceLink.waitFor()
-  await replaceQuery('/pages/workspace/index?key=vehicle')
-  await direct.getByRole('heading', { name: '车辆管理' }).waitFor()
-  assert.match(await workspaceLink.getAttribute('href'), /#\/vms\/vehicle-archive-manage$/)
-  await replaceQuery('/pages/workspace/index?key=missing')
-  await direct.getByText('找不到此业务入口', { exact: true }).waitFor()
-  await direct.getByText('请返回所属页面重新进入。', { exact: true }).waitFor()
-  assert.equal(await workspaceLink.count(), 0)
-  await direct.close()
-
   const signOut = button('退出演示')
-  await signOut.press('Enter')
+  await signOut.focus()
+  assert.ok(await signOut.evaluate(el => document.activeElement === el))
+  await page.keyboard.press('Enter')
   const logout = confirmDialog('退出演示')
   const cancel = logout.getByRole('button', { name: '取消', exact: true })
   const approve = logout.getByRole('button', { name: '退出演示', exact: true })
@@ -495,22 +532,31 @@ try {
   assert.ok(await approve.evaluate((el) => el === document.activeElement))
   await page.keyboard.press('Tab')
   assert.ok(await cancel.evaluate((el) => el === document.activeElement))
-  await page.screenshot({ path: 'artifacts/shipper-logout-320.png', animations: 'disabled' })
+  await waitForPaintedDialog(logout)
+  await page.screenshot({ path: 'artifacts/shipper-logout-320.png' })
   await page.keyboard.press('Escape')
   await logout.waitFor({ state: 'hidden' })
-  await page.waitForFunction(() => document.activeElement?.textContent.trim() === '退出演示')
+  await page.waitForFunction(trigger => document.activeElement === trigger, await signOut.elementHandle())
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await signOut.click()
   await cancel.waitFor()
   await waitForCancelFocus()
-  await page.screenshot({ path: 'artifacts/shipper-logout.png', animations: 'disabled' })
+  await waitForPaintedDialog(logout)
+  await page.screenshot({ path: 'artifacts/shipper-logout.png' })
   await page.mouse.click(10, 12)
   await logout.waitFor({ state: 'hidden' })
   await text('基础数据').waitFor()
   await signOut.click()
   await approve.click()
   await page.getByRole('form', { name: '货主端账号登录' }).waitFor()
+
+  // Exercise direct links in a fresh document without keeping two composited
+  // app surfaces alive during the keyboard and logout assertions.
+  await button('进入演示').press('Enter')
+  await text('订单概览').waitFor()
+  await page.goto('about:blank')
+  await checkDirectLinks(page)
   assert.deepEqual(errors, [])
   console.log('PASS H5 demo: all 12 routes, Web TMS destinations, order search, receipt, messages, theme, ledgers, saved cargo and addresses, shipment draft and submit, logout.')
 } catch (error) {

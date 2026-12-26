@@ -207,12 +207,12 @@ async function launchExternal(event: MouseEvent) {
           </a>
           <!-- #endif -->
           <!-- #ifdef APP && VUE3-VAPOR -->
-          <MobileAction v-if="canLaunch" class="tms-primary-action workspace-native-action" @click="launchNative">
+          <MobileAction v-if="canLaunch" class="tms-primary-action workspace-native-action" tone="primary" block @click="launchNative">
             <MobileInlineLabel :label="(embedError ? '重试打开 ' : '打开 ') + product" icon="arrow-right" icon-position="end" label-tone="on-accent" />
           </MobileAction>
           <!-- #endif -->
           <!-- #ifdef MP-WEIXIN -->
-          <MobileAction v-if="canLaunch" class="tms-primary-action" @click="launchEmbedded">
+          <MobileAction v-if="canLaunch" class="tms-primary-action" tone="primary" block @click="launchEmbedded">
             <MobileInlineLabel :label="(embedError ? '重试打开' : '打开') + product" icon="arrow-right" icon-position="end" label-tone="on-accent" />
           </MobileAction>
           <!-- #endif -->
