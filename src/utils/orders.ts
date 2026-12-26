@@ -9,6 +9,15 @@ export const ORDER_FILTERS: Array<{ value: OrderFilter; label: string }> = [
   { value: 'cancelled', label: '已取消' }
 ]
 
+export function orderMetrics(counts?: Partial<Record<OrderGroup, number>>) {
+  return ORDER_FILTERS.flatMap(({ value: key, label }) => {
+    if (key === 'all' || key === 'cancelled') return []
+    const count = counts?.[key]
+    const known = typeof count === 'number' && Number.isSafeInteger(count) && count >= 0
+    return [{ key, label, value: known ? count : '—', unit: known ? '单' : '' }]
+  })
+}
+
 const ORDER_STATUS: Record<OrderStatus, { label: string; group: OrderGroup }> = {
   created: { label: '已提交', group: 'pending' },
   pending_load: { label: '待配载', group: 'pending' },

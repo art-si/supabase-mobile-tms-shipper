@@ -44,32 +44,29 @@ export function isWorkspaceKey(value: unknown): value is WorkspaceKey {
   return typeof value === 'string' && Object.prototype.hasOwnProperty.call(WORKSPACES, value)
 }
 
+function workspaceBase(url?: string) {
+  const base = url?.trim().replace(/\/+$/, '') || ''
+  const match = /^(https?):\/\/([a-z0-9.-]+)(?::(\d+))?(?:\/[a-z0-9_-]+)*$/i.exec(base)
+  if (!match || (match[3] && (Number(match[3]) < 1 || Number(match[3]) > 65535))) return ''
+  if (match[1]?.toLowerCase() === 'https') return base
+  // #ifdef H5
+  const loopback = ['localhost', '127.0.0.1']
+  if (import.meta.env.DEV && loopback.includes(window.location.hostname) && loopback.includes(match[2] || '')) return base
+  // #endif
+  return ''
+}
+
 /** First-party mobile TMS only. Never send a session to a message-supplied URL. */
 export function mobileOrderUrl() {
-  let base = String(import.meta.env.VITE_TMS_MOBILE_URL || '').trim().replace(/\/+$/, '')
-  // #ifdef H5
-  if (!base && import.meta.env.DEV && ['localhost', '127.0.0.1'].includes(window.location.hostname)) {
-    base = 'http://' + window.location.hostname + ':5181'
-  }
-  // #endif
-  if (!/^https:\/\/[a-z0-9.-]+(?::\d+)?(?:\/[a-zA-Z0-9_-]+)*$/i.test(base)
-    && !(import.meta.env.DEV && /^http:\/\/(?:localhost|127\.0\.0\.1):\d+$/.test(base))) return ''
-  return base + '/?fromShipper=1'
+  const base = workspaceBase(import.meta.env.VITE_TMS_MOBILE_URL)
+  return base ? base + '/?fromShipper=1' : ''
 }
 
 export function workspaceUrl(path: string, query?: Record<string, string | number | boolean | null>, demo = false) {
   if (path === WORKSPACES.open.path || path === WORKSPACES.pending.path || path === WORKSPACES.loaded.path) return ''
-  const configured = import.meta.env.VITE_TMS_WEB_URL?.trim().replace(/\/+$/, '')
-  let localWeb = ''
-  // #ifdef H5
-  if (import.meta.env.DEV && ['localhost', '127.0.0.1'].includes(window.location.hostname)) {
-    localWeb = 'http://localhost:3016'
-  }
-  // #endif
-  const base = configured || localWeb || (demo ? 'https://art-si.github.io/art-supabase-pro' : '')
-  const secureOrigin = /^https:\/\/[a-z0-9.-]+(?::\d+)?(?:\/[^?#]*)?$/i.test(base)
-  const localOrigin = import.meta.env.DEV && /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(?:\/[^?#]*)?$/.test(base)
-  if (!(secureOrigin || localOrigin) || !/^\/[a-z0-9_/-]+$/i.test(path)) return ''
+  const configured = import.meta.env.VITE_TMS_WEB_URL?.trim()
+  const base = workspaceBase(configured || (demo ? import.meta.env.VITE_TMS_DEMO_WEB_URL : ''))
+  if (!base || !/^\/[a-z0-9_-][a-z0-9_/-]*$/i.test(path)) return ''
   const params = Object.entries(query || {})
     .filter(([, value]) => value !== null)
     .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)

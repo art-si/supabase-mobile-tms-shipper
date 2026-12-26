@@ -51,9 +51,9 @@ H5 浏览器回归可在 dev server 运行后执行 `pnpm audit:h5`。默认检�
 3. 在后台「用户管理 → 移动端账号 → 新建货主账号」为每位客户联系人开通个人账号，关联客户企业和可选的开单归属人。支持邮箱密码及后台登记的登录手机号密码；微信手机号另由本人授权绑定。没有开单归属人的账号显示只读状态，可查单，不能发货。启用 `tms.order` 自动编号后才可提交委托。已有账号不能更换客户企业，换企业需新建个人账号。
 
 4. 复制 `.env.example` 为 `.env.local`。填写 `VITE_SUPABASE_URL` 和该项目的 `VITE_SUPABASE_KEY`（publishable key 或旧版 anon key）。小程序需要代理时填 `VITE_SUPABASE_MP_URL`，代理应提供 `/auth/v1`、`/rest/v1`、`/functions/v1` 和 `/storage/v1`。
-5. 员工发货开单需同时有 `TmsOrderOpen` 和 `TmsOrderOpen:Create`。H5 货主端 `VITE_TMS_MOBILE_URL` 指向独立第一方移动 TMS（本机 5181），移动 TMS `VITE_MOBILE_SHIPPER_ORIGIN` 对应货主端精确来源（本机 5186）。二者使用同一 Auth 项目，在当前页用 Pro 专用通道复核后传递短期会话，不传刷新令牌。微信需要将移动 TMS HTTPS 域名登记为业务域名，并由员工在移动 TMS 登录。
-6. 为员工其他操作配置 `VITE_TMS_WEB_URL`，填 Art Supabase Pro 的完整部署根地址，保留子目录路径。本机 H5 没有覆盖设置时指向独立的 Web TMS 开发服务 `http://localhost:3016`，不影响正式环境。微信小程序还需将 Web TMS 域名登记为 `web-view` 业务域名。Web 工作台沿用独立登录会话及现有角色、按钮权限。已在 Web TMS 用户资料登记手机号的员工可通过 `login-with-phone` 登录员工工作台，货主绑定使用独立的 Auth UID。
-6. 微信小程序的「手机一键登录」通过 `VITE_ENABLE_WECHAT_PHONE_LOGIN=true` 开启。统一服务 `mobile-wechat-auth` 由 Art Supabase Pro 部署。当前验收共用司机 AppID 和服务端凭据，独立凭据配置完整后可切换。先凭密码登录，10 分钟内在「我的」授权绑定；以后可一键登录，每次检查当前客户或员工权限。配置和接口约定见主仓 `supabase/README.md`。H5 使用账号密码。
+5. 员工发货开单需同时有 `TmsOrderOpen` 和 `TmsOrderOpen:Create`。H5 货主端 `VITE_TMS_MOBILE_URL` 指向独立第一方移动 TMS，移动 TMS `VITE_MOBILE_SHIPPER_ORIGIN` 对应货主端精确来源。Pro 联调脚本会传入本机地址，独立启动时请在各自的 `.env.local` 配置。二者使用同一 Auth 项目，在当前页用 Pro 专用通道复核后传递短期会话，不传刷新令牌。微信需要将移动 TMS HTTPS 域名登记为业务域名，并由员工在移动 TMS 登录。
+6. 为员工其他操作配置 `VITE_TMS_WEB_URL`，填 Art Supabase Pro 的完整部署根地址，保留子目录路径。仅本机 H5 开发允许环回 HTTP 地址。未配置时，演示账号可使用 `VITE_TMS_DEMO_WEB_URL`，其他账号不会跳转。微信小程序还需将 Web TMS 域名登记为 `web-view` 业务域名。Web 工作台沿用独立登录会话及现有角色、按钮权限。已在 Web TMS 用户资料登记手机号的员工可通过 `login-with-phone` 登录员工工作台，货主绑定使用独立的 Auth UID。
+7. 微信小程序的「手机一键登录」通过 `VITE_ENABLE_WECHAT_PHONE_LOGIN=true` 开启。统一服务 `mobile-wechat-auth` 由 Art Supabase Pro 部署。当前验收共用司机 AppID 和服务端凭据，独立凭据配置完整后可切换。先凭密码登录，10 分钟内在「我的」授权绑定。以后可一键登录，每次检查当前客户或员工权限。配置和接口约定见主仓 `supabase/README.md`。H5 使用账号密码。
 
 ## 业务规则
 

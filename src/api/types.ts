@@ -96,7 +96,7 @@ export interface OrderDetail extends OrderSummary {
 
 export interface Dashboard {
   profile: ShipperProfile
-  counts: Record<OrderGroup, number>
+  counts: Partial<Record<OrderGroup, number>>
   recent: OrderSummary[]
 }
 

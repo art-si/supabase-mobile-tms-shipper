@@ -1,3 +1,4 @@
+import { enabledPermission } from '@mobile-core/permission-metadata'
 import { request } from './supabase'
 
 interface PermissionRow { name: string; type?: string; meta?: { authMark?: string } }
@@ -8,16 +9,25 @@ function rpc<T>(token: string, fn: string, params: object = {}) {
   return request<T>(`/rest/v1/rpc/${fn}`, params, token)
 }
 
+function permissionNames(rows: PermissionRow[] | undefined, type: 'menu' | 'button') {
+  if (!Array.isArray(rows)) return []
+  return rows.flatMap((row) => {
+    if (!row || row.type !== type || !enabledPermission(row.meta)) return []
+    const value = type === 'button' ? row.meta?.authMark || row.name : row.name
+    return typeof value === 'string' && value.trim() ? [value.trim()] : []
+  })
+}
+
 export async function fetchStaffMenus(token: string) {
   const result = await rpc<Record<string, PermissionRow[]>>(token, 'get_menus_for_current_applications', {
     p_app_codes: applications
   })
-  return applications.flatMap((app) => (result[app] || []).filter((row) => row.type !== 'button').map((row) => row.name))
+  return applications.flatMap((app) => permissionNames(result?.[app], 'menu'))
 }
 
 export async function fetchStaffButtons(token: string) {
   const result = await rpc<PermissionRow[]>(token, 'get_current_user_button_permissions')
-  return result.filter((row) => row.type === 'button').map((row) => row.meta?.authMark || row.name)
+  return permissionNames(result, 'button')
 }
 
 export type WorkbenchMode = 'pending' | 'loaded'

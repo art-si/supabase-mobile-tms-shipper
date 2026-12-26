@@ -5,8 +5,7 @@ import { computed, ref } from 'vue'
 import { onPullDownRefresh, onShow } from '@dcloudio/uni-app'
 import { usePageTheme } from '@/composables/usePageTheme'
 import { usePageResource, useShipper } from '@/composables/useShipper'
-import { openOrders, openShipmentForm } from '@/utils/orders'
-import type { OrderGroup } from '@/api/types'
+import { openOrders, openShipmentForm, orderMetrics } from '@/utils/orders'
 import TmsBottomNav from '@/components/business/TmsBottomNav.vue'
 import TmsAction from '@mobile-core/components/MobileAction.vue'
 import MobileUsageGuide from '@mobile-core/components/MobileUsageGuide.vue'
@@ -34,15 +33,7 @@ function openGuide() {
   guideOpen.value = true
 }
 const { data, busy, error, load } = usePageResource(dashboard, '工作台加载失败，请重新加载。')
-const metrics = computed(() => {
-  const counts = data.value?.counts
-  if (!counts) return []
-  return [
-    { key: 'pending', label: '待发运', value: counts.pending, unit: '单' },
-    { key: 'in_progress', label: '履约中', value: counts.in_progress, unit: '单' },
-    { key: 'signed', label: '已签收', value: counts.signed, unit: '单' }
-  ] satisfies { key: OrderGroup; label: string; value: number; unit: string }[]
-})
+const metrics = computed(() => data.value ? orderMetrics(data.value.counts) : [])
 
 function selectMetric(index: number) {
   const metric = metrics.value[index]
