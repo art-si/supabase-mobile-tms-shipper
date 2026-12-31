@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { numberRuleMessage } from '../src/domain/number-rule.ts'
+import { numberRuleMessage } from '../src/utils/records/number-rule.ts'
 import {
   cents, draftRequest, expenseProblem, newDraft, newLine, newRecipient, paymentAllowed, paymentFundAllowed,
-  paymentMode, taxIncluded, totals
-} from '../src/domain/expense.ts'
+  canRegisterPayment, taxIncluded, totals
+} from '../src/utils/finance/expense.ts'
 
 const today = '2026-12-26'
 test('specific missing number rules are actionable without leaking raw diagnostics', () => {
@@ -20,47 +20,50 @@ const testBank = { bank_account: 'TEST-FMS-QA', bank_name: '模拟银行（不�
 const normalBank = { bank_account: '123456', bank_name: '普通银行' }
 const firstLoan = { is_demo: false, paid_amount: null, payments: [], payees: [testBank] }
 
-test('infer demo only on first loan payment, never fall through to Pay', () => {
+test('first and partial payments require real payees, a consistent ledger and current grants', () => {
   const menu = 'FinanceLoanApplication'
-  const mode = paymentMode('loan', firstLoan)
-  assert.equal(mode, 'demo')
-  assert.equal(paymentMode('loan', { ...firstLoan, paid_amount: '0.00' }), 'demo')
-  assert.equal(paymentAllowed(menu, mode, [menu + ':View', menu + ':SimulatePayment']), true)
-  assert.equal(paymentAllowed(menu, mode, [menu + ':View', menu + ':Pay']), false)
-  assert.equal(paymentAllowed(menu, mode, [menu + ':SimulatePayment']), false)
-  assert.equal(paymentAllowed(menu, null, [menu + ':View', menu + ':Pay', menu + ':SimulatePayment']), false)
-  assert.equal(paymentMode('loan', { ...firstLoan, payees: [normalBank] }), 'live')
-  assert.equal(paymentAllowed(menu, 'live', [menu + ':View', menu + ':SimulatePayment']), false)
-  const partial = { ...firstLoan, paid_amount: '10', is_demo: true, payments: [{ is_demo: true }] }
-  assert.equal(paymentMode('loan', partial), 'demo')
+  const payable = { ...firstLoan, payees: [normalBank] }
+  assert.equal(canRegisterPayment('loan', payable), true)
+  assert.equal(canRegisterPayment('loan', { ...payable, paid_amount: '10', payments: [{ is_demo: false }] }), true)
+  assert.equal(paymentAllowed(menu, [menu + ':View', menu + ':Pay']), true)
+  assert.equal(paymentAllowed(menu, [menu + ':View', menu + ':SimulatePayment']), false)
+  assert.equal(paymentAllowed(menu, [menu + ':Pay']), false)
   for (const invalid of [
-    { paid_amount: '10' }, { paid_amount: undefined }, { payments: undefined }, { payments: [{ is_demo: false }] },
-    { payments: [{ is_demo: true }] }, { payees: [] }, { payees: [testBank, normalBank] },
-    { payees: [{ ...testBank, bank_account: 'TEST-QA' }] }, { payees: [{ ...testBank, bank_name: '普通银行' }] },
-    { payees: [{ ...normalBank, bank_account: ' test-fms-QA' }] }, { payees: [{ ...normalBank, bank_name: testBank.bank_name }] },
-    { ...partial, payees: [normalBank] }, { ...partial, payments: [{ is_demo: false }] }
-  ]) assert.equal(paymentMode('loan', { ...firstLoan, ...invalid }), null)
+    firstLoan, { is_demo: true }, { is_demo: undefined }, { paid_amount: undefined }, { payments: undefined },
+    { payments: [{ is_demo: true }] }, { payments: [{ is_demo: false, bank_reference: 'DEMO-100' }] },
+    { payees: [] }, { payees: [testBank, normalBank] },
+    { payees: [{ ...normalBank, bank_account: ' test-fms-3' }] },
+    { payees: [{ ...normalBank, bank_name: testBank.bank_name }] }
+  ]) assert.equal(canRegisterPayment('loan', { ...payable, ...invalid }), false)
+  assert.equal(canRegisterPayment('repayment', { is_demo: false }), true)
+  assert.equal(canRegisterPayment('repayment', { is_demo: true }), false)
+  assert.equal(canRegisterPayment('repayment', { is_demo: false, receipts: [{ is_demo: true }] }), false)
+  assert.equal(canRegisterPayment('repayment', { is_demo: false, receipts: [{ is_demo: false, bank_reference: 'DEMO-101' }] }), false)
+  assert.equal(canRegisterPayment('repayment', { is_demo: false, bank_reference: ' demo-1' }), false)
 })
 
-test('match active fund in same tenant and keep demo and live funds separate', () => {
-  const fund = { id: 'cash', tenant_id: 'qa', status: 'active', account_name: '界面验收出纳' }
-  assert.equal(paymentFundAllowed(fund, 'qa', 'demo'), true)
-  assert.equal(paymentFundAllowed(fund, 'qa', 'live'), false)
-  for (const invalid of [{ status: 'disabled' }, { tenant_id: 'other' }, { account_name: '普通出纳' },
-    { account_name: ' 界面验收出纳' }, { account_name: '' }]) {
-    assert.equal(paymentFundAllowed({ ...fund, ...invalid }, 'qa', 'demo'), false)
+test('require an active, real fund in the same tenant', () => {
+  const fund = { id: 'cash', tenant_id: 'tenant', status: 'active', account_name: '普通出纳' }
+  assert.equal(paymentFundAllowed(fund, 'tenant'), true)
+  for (const invalid of [{ status: 'disabled' }, { tenant_id: 'other' }, { is_demo: true },
+    { account_name: ' 界面验收出纳' }, { account_name: '' }, { account_no_masked: 'TEST-FMS-001' },
+    { account_code: 'DEMO-001' }, { name: '界面验收备用账户' }]) {
+    assert.equal(paymentFundAllowed({ ...fund, ...invalid }, 'tenant'), false)
   }
 })
 
-test('reimbursement uses the linked loan mode, its own payee snapshot and field permissions', () => {
+test('reimbursement validates payee snapshots and field permissions', () => {
   const access = { reimbursementAmounts: 'read', payeeDetails: 'read', paymentExecution: 'edit' }
-  const claim = { is_demo: true, field_access: access,
-    payees: [{ bank_account_snapshot: testBank.bank_account, bank_name_snapshot: testBank.bank_name }] }
-  assert.equal(paymentMode('reimbursement', claim), 'demo')
-  assert.equal(paymentMode('reimbursement', { ...claim, field_access: undefined }), null)
-  assert.equal(paymentMode('reimbursement', { ...claim, is_demo: false }), null)
+  const claim = { is_demo: false, field_access: access,
+    payees: [{ bank_account_snapshot: normalBank.bank_account, bank_name_snapshot: normalBank.bank_name }] }
+  assert.equal(canRegisterPayment('reimbursement', claim), true)
+  assert.equal(canRegisterPayment('reimbursement', { ...claim, field_access: undefined }), false)
+  assert.equal(canRegisterPayment('reimbursement', { ...claim, is_demo: true }), false)
+  assert.equal(canRegisterPayment('reimbursement', { ...claim, payees: [
+    { bank_account_snapshot: testBank.bank_account, bank_name_snapshot: testBank.bank_name }
+  ] }), false)
   for (const denied of [{ payeeDetails: 'masked' }, { reimbursementAmounts: 'hidden' }, { paymentExecution: 'read' }]) {
-    assert.equal(paymentMode('reimbursement', { ...claim, field_access: { ...access, ...denied } }), null)
+    assert.equal(canRegisterPayment('reimbursement', { ...claim, field_access: { ...access, ...denied } }), false)
   }
 })
 

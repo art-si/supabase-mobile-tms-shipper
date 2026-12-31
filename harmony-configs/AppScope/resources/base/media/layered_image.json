@@ -1,0 +1,6 @@
+{
+  "layered-image": {
+    "background": "$media:shipper_icon_background",
+    "foreground": "$media:shipper_icon_foreground"
+  }
+}

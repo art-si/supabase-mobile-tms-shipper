@@ -12,18 +12,19 @@ import MobileSelect from '@mobile-core/components/MobileSelect.vue'
 import MobileDateField from '@mobile-core/components/MobileDateField.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileConfirmDialog from '@mobile-core/components/MobileConfirmDialog.vue'
-import TmsPageSkeleton from '@mobile-core/components/TmsPageSkeleton.vue'
-import BusinessAttachments from '@/components/business/BusinessAttachments.vue'
+import MobilePageSkeleton from '@mobile-core/components/MobilePageSkeleton.vue'
+import BusinessAttachments from '@/components/business/records/BusinessAttachments/index.vue'
 import { usePageResource } from '@/composables/useShipper'
-import { rpc } from '@/api/staff'
+import { activeChoice, defaultChoice, dictionaryOptions, type Choice } from '@/api/directory/dictionary'
+import { rpc } from '@/api/staff/staff'
 import { ApiError } from '@/api/supabase'
 import { object, rows, type Row } from '@/api/business'
-import { expenseItems, option, settlementRecord, writeSettlement } from '@/api/settlement'
-import { str } from '@/domain/business'
-import { access, cents, decimal, invoiceError, isSettlement, taxAmount, type Option } from '@/domain/settlement'
-import RecordPicker from './RecordPicker.vue'
-import CostForm from './CostForm.vue'
-import { useSettlement } from './useSettlement'
+import { expenseItems, option, settlementRecord, writeSettlement } from '@/api/finance/settlement'
+import { str } from '@/utils/order/business'
+import { access, cents, decimal, invoiceError, isSettlement, taxAmount, type Option } from '@/utils/finance/settlement'
+import RecordPicker from '@/components/business/records/RecordPicker/index.vue'
+import CostForm from './modules/CostForm.vue'
+import { useSettlement } from '../../composables/useSettlement'
 
 const { auth, kind, tenant, themeName, theme, locked, dirty, saving, uploading, failure,
   leaveOpen, confirmBack, settleLeave, check, commit } = useSettlement()
@@ -36,10 +37,12 @@ const title = computed(() => (id.value ? '编辑' : '新建') + {
 }[kind.value])
 const invoice = computed(() => kind.value === 'invoice')
 const right = computed(() => id.value ? 'Edit' : 'Add')
-const directions = [{ id: 'output', name: '销项发票' }, { id: 'input', name: '进项发票' }]
-const types = [{ id: 'vat_special', name: '增值税专用发票' }, { id: 'vat_ordinary', name: '增值税普通发票' }, { id: 'electronic', name: '电子发票' }]
+const directions = ref<Choice[]>([])
+const types = ref<Choice[]>([])
+const classes = ref<Choice[]>([])
+const channels = ref<Choice[]>([])
 const form = reactive({
-  start: today.slice(0, 8) + '01', end: today, direction: 'output', type: 'vat_special', number: '', remark: '',
+  start: today.slice(0, 8) + '01', end: today, direction: '', type: '', number: '', remark: '',
   invoiceTitle: '', taxNumber: '', invoiceCode: '', invoiceNo: '', date: today, rate: '9', net: '', tax: ''
 })
 const customer = computed(() => invoice.value ? form.direction === 'output' : kind.value === 'customerSettlement')
@@ -72,6 +75,13 @@ const { data, error, load } = usePageResource(async () => {
           || existing.tenant_id !== scope) throw new ApiError(403, '')
         original.value = existing
       }
+      const [categories, payments] = await Promise.all([
+        dictionaryOptions(token, 'tmsExpenseClassification', str(original.value.expense_classification)),
+        !id.value || access(original.value, 'paymentDetails') === 'edit'
+          ? dictionaryOptions(token, 'tmsExpensePaymentChannel', str(original.value.payment_channel)) : []
+      ])
+      classes.value = categories
+      channels.value = payments
       return items
     }
     if (id.value) {
@@ -90,6 +100,18 @@ const { data, error, load } = usePageResource(async () => {
       originalLinks.value = links.map(r => option('statement', r))
       selected.value = originalLinks.value
     }
+    if (target === 'invoice') {
+      const [direction, type] = await Promise.all([
+        dictionaryOptions(token, 'tmsInvoiceDirection', str(original.value.direction)),
+        dictionaryOptions(token, 'tmsInvoiceType', str(original.value.invoice_type))
+      ])
+      directions.value = direction
+      types.value = type
+      if (!id.value) {
+        form.direction = defaultChoice(direction, 'output')
+        form.type = defaultChoice(type, 'vat_special')
+      }
+    }
     return []
   })
   if (!auth.staff) throw new ApiError(403, '')
@@ -99,7 +121,7 @@ const { data, error, load } = usePageResource(async () => {
 
 onLoad(query => {
   if (!auth.guard()) return
-  if (!query || !isSettlement(query.key) || (query.id && !['expenses', 'invoice'].includes(query.key))) {
+  if (!query || query.demo || !isSettlement(query.key) || (query.id && !['expenses', 'invoice'].includes(query.key))) {
     error.value = '无法打开该单据，请从业务列表重新进入。'
     return
   }
@@ -133,6 +155,23 @@ watch([form, party, selected, amounts, urls], () => {
 
 async function submit(name: string, payload: Row) {
   await commit(right.value, async token => {
+    if (invoice.value) {
+      const [direction, type] = await Promise.all([
+        dictionaryOptions(token, 'tmsInvoiceDirection'),
+        dictionaryOptions(token, 'tmsInvoiceType')
+      ])
+      if ((form.direction !== original.value.direction && !activeChoice(direction, form.direction)) ||
+          (form.type !== original.value.invoice_type && !activeChoice(type, form.type))) throw new ApiError(409, '')
+    } else if (kind.value === 'expenses') {
+      const batch = Array.isArray(payload.p_lines)
+      const entries = batch ? rows(payload.p_lines) : [object(payload.p_payload)]
+      const channel = str(object(batch ? payload.p_base : payload.p_payload).payment_channel)
+      const categories = await dictionaryOptions(token, 'tmsExpenseClassification')
+      if (entries.some(row => (batch || row.expense_classification !== original.value.expense_classification) &&
+          !activeChoice(categories, str(row.expense_classification)))) throw new ApiError(409, '')
+      if (channel && channel !== original.value.payment_channel &&
+          !activeChoice(await dictionaryOptions(token, 'tmsExpensePaymentChannel'), channel)) throw new ApiError(409, '')
+    }
     if (id.value) {
       const latest = await settlementRecord(token, invoice.value ? 'invoice' : 'expenses', id.value)
       if (latest.update_time !== original.value.update_time || latest.status !== original.value.status ||
@@ -158,6 +197,11 @@ function save() {
       ...(customer.value ? { p_customer_id: partyId, p_order_ids: ids } : { p_carrier_id: partyId, p_cost_ids: ids }),
       p_period_start: form.start, p_period_end: form.end, p_statement_no: form.number.trim() || null, p_remark: remark
     })
+    return
+  }
+  if ((!activeChoice(directions.value, form.direction) && form.direction !== original.value.direction) ||
+      (!activeChoice(types.value, form.type) && form.type !== original.value.invoice_type)) {
+    failure.value = '请核对发票方向和类型是否已启用。'
     return
   }
   if (!form.invoiceNo.trim() || !isIsoCalendarDate(form.date)) { failure.value = '请填写发票号码并核对开票日期。'; return }
@@ -187,11 +231,11 @@ function save() {
 </script>
 
 <template>
-  <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page shipper-page mobile-page', themeName]">
+  <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page shipper-page mobile-operation-form mobile-page', themeName]">
     <MobileTopBar :title="title" show-back capsule="always" guard-system-back :confirm-back="confirmBack" />
     <view class="shipper-content" role="main">
-      <TmsPageSkeleton v-if="!data || !tenant" :error="error" @retry="load" />
-      <CostForm v-else-if="kind === 'expenses'" :tenant="tenant" :items="data.items" :original="original" :disabled="locked"
+      <MobilePageSkeleton v-if="!data || !tenant" :error="error" @retry="load" />
+      <CostForm v-else-if="kind === 'expenses'" :classes="classes" :channels="channels" :tenant="tenant" :items="data.items" :original="original" :disabled="locked"
         :failure="failure" :saving="saving" @dirty="dirty = true" @busy="uploading = $event" @submit="submit" />
       <template v-else>
         <MobileGlassCard>

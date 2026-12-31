@@ -2,6 +2,7 @@ import { sha256 } from '@noble/hashes/sha2.js'
 import { bytesToHex } from '@noble/hashes/utils.js'
 import { photoFormat, type MobileFile } from '@mobile-core/mobile-file-picker'
 import { localIsoCalendarDate } from '@mobile-core/iso-calendar-date'
+import { createRecordId } from '@mobile-core/record-id'
 import { read } from './business'
 import { ApiError, request, SUPABASE_KEY, SUPABASE_URL } from './supabase'
 
@@ -41,15 +42,40 @@ function fileType(bytes: ArrayBuffer, name: string, imagesOnly: boolean) {
   catch { return invalid(imagesOnly ? '请选择 JPG、PNG、WebP 或 GIF 图片。' : '请选择图片、PDF、Word 或 Excel 文件。') }
 }
 
-async function store(token: string, path: string, data: ArrayBuffer, mime: string) {
+const certificationBucket = 'tms-company-certification-private'
+async function store(token: string, path: string, data: ArrayBuffer, mime: string, bucket = 'attachments') {
   return new Promise<void>((resolve, reject) => {
     uni.request({
-      url: SUPABASE_URL + '/storage/v1/object/attachments/' + path, data, method: 'POST', timeout: 90000,
-      header: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + token, 'Content-Type': mime, 'x-upsert': 'true' },
+      url: SUPABASE_URL + '/storage/v1/object/' + bucket + '/' + path, data, method: 'POST', timeout: 90000,
+      header: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + token, 'Content-Type': mime, 'x-upsert': String(bucket === 'attachments') },
       success: ({ statusCode }) => statusCode >= 200 && statusCode < 300 ? resolve() : reject(new ApiError(statusCode, 'FILE_UPLOAD')),
       fail: () => reject(new ApiError(0, 'FILE_UPLOAD'))
     })
   })
+}
+
+type CertificationBucket = typeof certificationBucket | 'tms-driver-private'
+export async function uploadCertificateFile(token: string, tenant: string, uid: string, file: MobileFile, document: boolean,
+  bucket: CertificationBucket = certificationBucket) {
+  if (![tenant, uid].every(id => /^[a-f0-9-]{36}$/.test(id))) throw new ApiError(403, '')
+  if (!file.size || file.size > 15 * 1024 * 1024) invalid('请上传 15 MB 以内的非空文件。')
+  const bytes = await file.arrayBuffer()
+  const { suffix, mime } = fileType(bytes, file.name, !document)
+  if (bytes.byteLength !== file.size || !['jpg', 'png', 'webp'].includes(suffix) && !(document && suffix === 'pdf')) {
+    invalid('请核对文件格式和大小。')
+  }
+  const path = [tenant, uid, createRecordId() + '.' + suffix].join('/')
+  await store(token, path, bytes, mime, bucket)
+  return path
+}
+
+export async function certificatePreview(token: string, tenant: string, path: string, bucket: CertificationBucket = certificationBucket) {
+  if (!path.startsWith(tenant + '/') || !/^[a-f0-9-]{36}\/[a-f0-9-]{36}\/[a-f0-9-]{36}\.(jpg|png|webp|pdf)$/.test(path)) {
+    throw new ApiError(403, '')
+  }
+  const result = await request<{ signedURL: string }>('/storage/v1/object/sign/' + bucket + '/' + path, { expiresIn: 900 }, token)
+  if (!result.signedURL?.startsWith('/object/sign/' + bucket + '/' + path + '?token=')) throw new ApiError(403, '')
+  return SUPABASE_URL + '/storage/v1' + result.signedURL
 }
 
 // Match Web Pro's hash, storage directory and public URL even when WeChat transports via a proxy.

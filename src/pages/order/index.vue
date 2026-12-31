@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { useSceneMotion } from '@mobile-core/native-motion'
-import { computed, ref, watch } from 'vue'
-import MobileUsageGuide from '@mobile-core/components/MobileUsageGuide.vue'
-import { staffGuide } from '../../usage-guide'
-import { onLoad, onUnload } from '@dcloudio/uni-app'
+import { ref, watch } from 'vue'
+import { onHide, onLoad, onUnload } from '@dcloudio/uni-app'
+import type { WorkbenchMode } from '@/api/staff/staff'
 // #ifndef H5
 import { onReachBottom } from '@dcloudio/uni-app'
 // #endif
@@ -14,27 +13,26 @@ import { userMessage } from '@/api/supabase'
 import { usePageTheme } from '@/composables/usePageTheme'
 import { useShipmentRefresh, useShipper } from '@/composables/useShipper'
 import { openShipmentForm, ORDER_FILTERS } from '@/utils/orders'
-import TmsBottomNav from '@/components/business/TmsBottomNav.vue'
-import TmsDispatchWorkbench from '@/components/business/TmsDispatchWorkbench.vue'
+import TmsBottomNav from '@/components/business/layout/TmsBottomNav/index.vue'
+import TmsDispatchWorkbench from '@/components/business/order/TmsDispatchWorkbench/index.vue'
 import MobileListFooter from '@mobile-core/components/MobileListFooter.vue'
-import TmsOrderCard from '@/components/business/TmsOrderCard.vue'
-import TmsPageSkeleton from '@mobile-core/components/TmsPageSkeleton.vue'
+import TmsOrderCard from '@/components/business/order/TmsOrderCard/index.vue'
+import MobilePageSkeleton from '@mobile-core/components/MobilePageSkeleton.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileEmptyState from '@mobile-core/components/MobileEmptyState.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileSearch from '@mobile-core/components/MobileSearch.vue'
 import MobileSegmented from '@mobile-core/components/MobileSegmented.vue'
 import MobileTopBar from '@mobile-core/components/MobileTopBar.vue'
-import { leaveWorkspace, workspaceAccount } from '@mobile-core/workspace-account'
+import { workspaceBackAction } from '@mobile-core/application-navigation'
+import ShipperRootHeader from '@/components/business/layout/ShipperRootHeader/index.vue'
 import { watchMobilePageQuery } from '@mobile-core/watchMobilePageQuery'
 import { createLatestRequest } from '@mobile-core/latest-request'
 
 const { theme, themeName } = usePageTheme()
 const sceneMotion = useSceneMotion(() => 'order')
-const { auth, demo, list, showShipment, shipmentOwner } = useShipper()
+const { auth, list, showShipment, shipmentOwner } = useShipper()
 const filter = ref<OrderFilter>('all')
-const guideOpen = ref(false)
-const guide = computed(() => staffGuide(auth.permits('pending'), auth.permits('loaded')))
 const search = ref('')
 const keyword = ref('')
 const orders = ref<OrderSummary[]>([])
@@ -44,6 +42,7 @@ const moreBusy = ref(false)
 const error = ref('')
 const moreError = ref('')
 const staffList = ref<InstanceType<typeof TmsDispatchWorkbench>>()
+const staffMode = ref<WorkbenchMode>('pending')
 const requests = createLatestRequest()
 
 
@@ -51,11 +50,16 @@ function readFilter(query?: Record<string, unknown>) {
   return ORDER_FILTERS.find(({ value }) => value === query?.filter)?.value || 'all'
 }
 
-onLoad((query) => { filter.value = readFilter(query) })
+onLoad((query) => {
+  filter.value = readFilter(query)
+  staffMode.value = query?.mode === 'loaded' ? 'loaded' : 'pending'
+})
 watchMobilePageQuery('/pages/order/index', (query) => {
+  staffMode.value = query?.mode === 'loaded' ? 'loaded' : 'pending'
   selectFilter(readFilter(query))
 })
 const shipmentRefresh = useShipmentRefresh(refresh)
+onHide(() => { if (auth.staff) shipmentRefresh.invalidate() })
 onUnload(requests.invalidate)
 usePullDownRefresh(() => refresh(true), () => !busy.value && !moreBusy.value)
 // #ifndef H5
@@ -83,7 +87,7 @@ async function refresh(preserveRows = false) {
   if (!auth.guard()) return
   shipmentRefresh.markShown()
   if (auth.staff) {
-    await staffList.value?.load()
+    await staffList.value?.load(!preserveRows)
     return
   }
   const isCurrent = requests.start()
@@ -145,25 +149,25 @@ async function loadMore(automatic = false) {
     if (isCurrent()) moreBusy.value = false
   }
 }
+const returnToSource = getCurrentPages().length <= 1 ? workspaceBackAction() : undefined
 </script>
 
 <template>
   <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page shipper-page mobile-page', themeName]">
-    <MobileTopBar capsule="always" title="运单" :eyebrow="demo ? '演示模式' : undefined"
-      :show-back="auth.staff && workspaceAccount()" :back-action="leaveWorkspace" back-label="返回工作台"
-      :show-menu="auth.staff" menu-icon="message" menu-label="AI 使用指南" @menu="guideOpen = true" />
-    <view :style="sceneMotion" class="shipper-content shipper-content--tabbed" role="main">
+    <MobileTopBar v-if="auth.staff" capsule="always" title="运单" show-back :back-action="returnToSource" back-fallback="/pages/home/index" />
+    <ShipperRootHeader v-else tab="order" title="运单" />
+    <view :style="sceneMotion" class="shipper-content" :class="{ 'shipper-content--tabbed': !auth.staff }" role="main">
       <template v-if="!auth.staff">
         <view class="shipper-stack order-filters">
           <MobileSearch
             v-model="search" class="order-search" name="order-search" label="搜索订单号、站点或货名"
             placeholder="单号/站点/货名" live liquid @search="applySearch"
           />
-          <MobileSegmented class="order-status-options" :model-value="filter" :options="ORDER_FILTERS" label="订单状态" @update:model-value="selectFilter" />
+          <MobileSegmented surface="hybrid" class="order-status-options" :model-value="filter" :options="ORDER_FILTERS" label="订单状态" @update:model-value="selectFilter" />
         </view>
 
         <MobileLoadError v-if="error && orders.length" inline title="订单刷新失败" message="仍显示上次加载的订单。" @retry="refresh(true)" />
-        <TmsPageSkeleton v-if="!orders.length && (busy || error)" compact label="正在加载订单…" :error="error" @retry="refresh()" />
+        <MobilePageSkeleton v-if="!orders.length && (busy || error)" compact label="正在加载订单…" :error="error" @retry="refresh()" />
         <view v-else-if="orders.length" class="shipper-stack" :aria-busy="busy">
           <view class="shipper-heading order-list-heading">
             <text class="section-title" role="heading" aria-level="2">{{ filter === 'all' && !keyword ? '全部订单' : '筛选结果' }}</text>
@@ -172,7 +176,7 @@ async function loadMore(automatic = false) {
           <TmsOrderCard v-for="order in orders" :key="order.id" :order="order" />
           <MobileListFooter
             :loading="moreBusy" :can-load-more="Boolean(cursor) && !busy" :error="moreError"
-            auto-load :auto-load-key="cursor?.id || ''" :count="orders.length" :finished="!cursor && !busy"
+            reserve-space auto-load :auto-load-key="cursor?.id || ''" :count="orders.length" :finished="!cursor"
             error-title="无法加载更多订单" retry-text="重试加载" @more="loadMore"
           />
         </view>
@@ -188,16 +192,21 @@ async function loadMore(automatic = false) {
         </MobileEmptyState>
       </template>
 
-      <TmsDispatchWorkbench v-if="auth.staff" ref="staffList" />
+      <TmsDispatchWorkbench v-if="auth.staff" ref="staffList" :initial-mode="staffMode" />
     </view>
-    <TmsBottomNav active="order" />
-    <MobileUsageGuide v-if="auth.staff" v-model="guideOpen" :guide="guide" />
+    <TmsBottomNav v-if="!auth.staff" active="order" />
   </MobileWorkspace>
 </template>
 
 <style scoped lang="scss">
 .order-list-heading { margin-inline: 2px; }
 .order-filters.shipper-stack { gap: var(--mobile-space-2); }
+
+/* #ifdef H5 */
+@supports (width: 1ic) {
+  .order-status-options { --mobile-segmented-option-basis: max(48px, 3.55ic); }
+}
+/* #endif */
 
 /* #ifdef APP && VUE3-VAPOR */
 .order-filters { margin-bottom: 12px; }

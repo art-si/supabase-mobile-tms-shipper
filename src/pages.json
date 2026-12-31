@@ -6,7 +6,9 @@
   "pages": [
     { "path": "pages/login/index" },
     { "path": "pages/home/index", "style": { "enablePullDownRefresh": true } },
+    { "path": "pages/decision/index", "style": { "enablePullDownRefresh": true } },
     { "path": "pages/message/index", "style": { "enablePullDownRefresh": true } },
+    { "path": "pages/message/RenewCertificate" },
     { "path": "pages/workspace/index" },
     { "path": "pages/settings/index" }
   ],
@@ -15,32 +17,36 @@
       "root": "pages/mine",
       "pages": [
         { "path": "index", "style": { "enablePullDownRefresh": true } },
-        { "path": "saved", "style": { "enablePullDownRefresh": true } },
-        { "path": "statements", "style": { "enablePullDownRefresh": true } },
-        { "path": "driver-settlement", "style": { "enablePullDownRefresh": true } }
+        { "path": "Saved", "style": { "enablePullDownRefresh": true } },
+        { "path": "Master" },
+        { "path": "MasterRecord" },
+        { "path": "Statements", "style": { "enablePullDownRefresh": true } },
+        { "path": "DriverSettlement", "style": { "enablePullDownRefresh": true } }
       ]
     },
     {
       "root": "pages/business",
       "pages": [
         { "path": "index", "style": { "enablePullDownRefresh": true } },
-        { "path": "expense" }
+        { "path": "Expense" }
       ]
     },
     {
       "root": "pages/finance",
-      "pages": [{ "path": "index" }, { "path": "setup" }]
+      "pages": [{ "path": "index" }]
     },
     {
       "root": "pages/settlement",
-      "pages": [{ "path": "index" }, { "path": "reimburse" }]
+      "pages": [{ "path": "index" }, { "path": "Reimburse" }]
     },
     {
       "root": "pages/order",
       "pages": [
         { "path": "index", "style": { "enablePullDownRefresh": true } },
-        { "path": "create" },
-        { "path": "detail", "style": { "enablePullDownRefresh": true } }
+        { "path": "Create" },
+        { "path": "StaffCreate" },
+        { "path": "Dispatch" },
+        { "path": "Detail", "style": { "enablePullDownRefresh": true } }
       ]
     }
   ],

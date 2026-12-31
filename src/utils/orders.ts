@@ -94,7 +94,7 @@ export function formatTime(value: string | null, includeYear = false) {
 }
 
 export function openOrder(id: string) {
-  uni.navigateTo({ url: `/pages/order/detail?id=${encodeURIComponent(id)}` })
+  uni.navigateTo({ url: `/pages/order/Detail?id=${encodeURIComponent(id)}` })
 }
 
 export function openOrders(filter: OrderFilter = 'all') {
@@ -102,7 +102,7 @@ export function openOrders(filter: OrderFilter = 'all') {
 }
 
 export function openShipmentForm() {
-  uni.navigateTo({ url: '/pages/order/create' })
+  uni.navigateTo({ url: '/pages/order/Create' })
 }
 
 export function normalizeContact(contact: ShipmentContact): ShipmentContact {

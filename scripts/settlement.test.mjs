@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { cents, costLine, conversionError, decimal, invoiceError, paymentError, reimbursementAction, taxAmount } from '../src/domain/settlement.ts'
+import { cents, costLine, conversionError, decimal, invoiceError, paymentError, reimbursementAction, taxAmount } from '../src/utils/finance/settlement.ts'
 
 test('decimal totals and statement allocation limits are exact to one cent', () => {
   assert.equal(decimal(cents('0.1') + cents('0.2')), '0.30')
@@ -34,16 +34,19 @@ test('cost conversion enforces scope, status, field grants and a single waybill'
 
 test('reimbursement payment requires editable execution, approved balance and transfer reference', () => {
   const pay = ['FinanceWaybillCost:Pay']
-  const payment = { id: 'r', source_type: 'waybill', status: 'partially_paid', remaining_amount: '1.50',
+  const payment = { id: 'r', is_demo: false, source_type: 'waybill', status: 'partially_paid', remaining_amount: '1.50',
     payment_method: 'bank_transfer', field_access: { paymentExecution: 'edit', reimbursementAmounts: 'read', payeeDetails: 'read' } }
   assert.equal(reimbursementAction(payment, pay), 'Pay')
   assert.equal(reimbursementAction(payment, []), '')
   assert.equal(reimbursementAction({ ...payment, status: 'draft' }, ['FinanceWaybillCost:Submit']), 'Submit')
-  for (const override of [{ source_type: 'travel' }, { is_demo: true }, { status: 'draft' }, { remaining_amount: 0 },
+  for (const override of [{ source_type: 'travel' }, { is_demo: true }, { is_demo: undefined },
+    { payee_account: 'TEST-FMS-0001' }, { payments: [{ is_demo: true }] }, { status: 'draft' }, { remaining_amount: 0 },
     { field_access: { ...payment.field_access, paymentExecution: 'read' } }, { field_access: { ...payment.field_access, payeeDetails: 'masked' } }]) {
     assert.equal(reimbursementAction({ ...payment, ...override }, pay), '')
   }
   assert.match(paymentError(payment, '1.51', 'abc'), /余额/)
   assert.match(paymentError(payment, '1.50', '  '), /流水/)
+  assert.match(paymentError(payment, '1.50', ' demo-123 '), /流水/)
+  assert.match(paymentError({ ...payment, is_demo: true }, '1.50', '123'), /不能登记/)
   assert.equal(paymentError(payment, '1.50', '123'), '')
 })

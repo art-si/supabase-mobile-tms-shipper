@@ -6,13 +6,24 @@ import test from 'node:test'
 const source = file => stripTypeScriptTypes(readFileSync(new URL('../src/' + file + '.ts', import.meta.url), 'utf8'))
 const moduleUrl = code => 'data:text/javascript;base64,' + Buffer.from(code).toString('base64')
 const workspace = moduleUrl(source('utils/workspace').replaceAll('import.meta.env', '{}'))
-const finance = moduleUrl(source('domain/finance')
+const finance = moduleUrl(source('utils/finance/finance')
   .replace(/import .* from '@\/api\/business'/, 'const object = value => value || {}')
   .replace('@/utils/workspace', workspace))
-const { cents, financeActions, newDraft, newLine, validateMatch } = await import(finance)
-const { validateDraft } = await import(moduleUrl(source('domain/finance-validation')
+const { cents, choices, financeActions, newDraft, newLine, validateMatch } = await import(finance)
+const { validateDraft } = await import(moduleUrl(source('utils/finance/finance-validation')
   .replace('@mobile-core/iso-calendar-date', new URL('../src/_mobile-core/iso-calendar-date.ts', import.meta.url).href)
   .replace('./finance', finance)))
+
+test('customer and supplier choices separate the code without splitting names or changing other menus', () => {
+  const name = '华东 · 供应链管理有限公司物流运输分公司'
+  const rows = [{ id: '1', name, code: ' KH-000123 ' }, { id: '2', name, code: 407 },
+    { id: '3', name: '自营', code: '自营' }, { id: '4', name: '分部' }, { id: '5', code: 'missing' }]
+  assert.deepEqual(choices(rows, 'secondary'), [
+    { id: '1', name, secondaryLabel: 'KH-000123' }, { id: '2', name, secondaryLabel: '407' },
+    { id: '3', name: '自营' }, { id: '4', name: '分部' }
+  ])
+  assert.deepEqual(choices(rows.slice(0, 1)), [{ id: '1', name: name + ' · KH-000123' }])
+})
 
 test('money stays in cents, rejects hidden, exponent, sign and fractional-cent values', () => {
   assert.equal(cents('999999999999.99'), 99999999999999)

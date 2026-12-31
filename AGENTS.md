@@ -10,3 +10,4 @@
 - For Supabase work, use the local `supabase` skill and the project-scoped MCP in `.mcp.json`. Verify database changes with focused queries.
 - The shipper app follows the Uni-app structure and visual tokens of `supabase-mobile-tms-driver`. Persistent business data comes from the shared Art Supabase TMS database.
 - Only the shipper Edge Function calls the service-role RPC. Keep tenant and customer authorization in the database contract. Client builds use a Supabase publishable or legacy anon key.
+- Android 和鸿蒙只用 uni-app x Vapor。分别运行 `pnpm build:android` 和 `pnpm build:harmony` 导出原生资源，构建失败时直接报错，不回退到 H5 或 Capacitor。

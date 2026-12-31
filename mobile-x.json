@@ -1,4 +1,11 @@
 {
+  "nativeTypography": "tms-sc",
+  "androidDebug": {
+    "bundle": "com.artsi.tms.shipper.debug",
+    "moduleEntry": "staff",
+    "icon": "harmony-configs/AppScope/resources/base/media/startIcon.png",
+    "authScheme": "com.artsi.tms.shipper"
+  },
   "harmonySystemText": true,
   "harmonyServices": true,
   "platforms": [

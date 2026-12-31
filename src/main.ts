@@ -1,6 +1,10 @@
 import { createSSRApp } from 'vue'
 import { installMobilePlugins } from '@mobile-core/app'
 import App from './App.vue'
+// #ifdef H5
+import { prepareMobileOAuthCallback } from '@mobile-core/mobile-oauth'
+prepareMobileOAuthCallback()
+// #endif
 // #ifdef APP-HARMONY && VUE3-VAPOR
 import { installHarmonyTextScale } from '@mobile-core/harmony-services'
 // #endif

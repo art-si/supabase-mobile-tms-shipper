@@ -1,87 +1,99 @@
 <script setup lang="ts">
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import { useSceneMotion } from '@mobile-core/native-motion'
-import { computed, ref } from 'vue'
-import { onShow } from '@dcloudio/uni-app'
+import { computed, ref, watch } from 'vue'
+import { onHide, onShow } from '@dcloudio/uni-app'
 import { usePullDownRefresh } from '@mobile-core/pull-down-refresh'
 import { usePageTheme } from '@/composables/usePageTheme'
 import { usePageResource, useShipper } from '@/composables/useShipper'
-import { MASTER_DATA, SETTLEMENT, isBusinessKey, openWorkspace, workspace, workspaceProduct, type WorkspaceKey } from '@/utils/workspace'
+import { SETTLEMENT, staffWorkspaceUrl, customerWorkspaceUrl, workspace, type WorkspaceKey } from '@/utils/workspace'
 import MobileAccountOverview from '@mobile-core/components/MobileAccountOverview.vue'
 import { themePreset } from '@mobile-core/theme'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileSectionHeading from '@mobile-core/components/MobileSectionHeading.vue'
 import MobileSignOutDialog from '@mobile-core/components/MobileSignOutDialog.vue'
-import TmsBottomNav from '@/components/business/TmsBottomNav.vue'
+import TmsBottomNav from '@/components/business/layout/TmsBottomNav/index.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
-import MobileTopBar from '@mobile-core/components/MobileTopBar.vue'
+import ShipperRootHeader from '@/components/business/layout/ShipperRootHeader/index.vue'
 import MobileWechatPhoneBinding from '@mobile-core/components/MobileWechatPhoneBinding.vue'
 import { isWechatPhoneLoginEnabled } from '@mobile-core/wechat-phone-login'
-import { hasSupabaseConfig } from '@/api/supabase'
+import { isMasterKind, hasMasterButton } from '@/utils/records/master-data'
+import { fetchStaffIdentity } from '@/api/staff/staff-identity'
+import { hasSupabaseConfig, fetchAccountUser } from '@/api/supabase'
+import { maskedAccount } from '@mobile-core/account-profile'
+import { useAccountPhoto } from '@mobile-core/useAccountPhoto'
 
 const { themeName, theme } = usePageTheme()
 const sceneMotion = useSceneMotion(() => 'mine')
 const preset = computed(() => themePreset(theme.preset))
-const { auth, demo, profile } = useShipper()
+const { auth, profile } = useShipper()
 const logoutOpen = ref(false)
-const logoutLabel = computed(() => demo.value ? '退出演示' : '退出登录')
-const canBindWechatPhone = computed(() => isWechatPhoneLoginEnabled && hasSupabaseConfig && !demo.value &&
+const canBindWechatPhone = computed(() => isWechatPhoneLoginEnabled && hasSupabaseConfig &&
   Boolean(auth.session?.access_token && auth.session.user?.id))
 const bindWechatPhone = (code: string) => auth.bindWechatPhone(code)
-const { data, error, busy, load } = usePageResource(async () => {
+const { data, error, busy, load, reset } = usePageResource(async () => {
   if (!auth.staff) return profile()
-  await auth.loadStaffAccess(true)
-  return { displayName: 'TMS 业务账号', customerName: '', tenantName: '' }
+  const owner = auth.session?.user.id
+  if (!owner) throw new Error('Missing account')
+  const [, identity] = await Promise.all([auth.loadStaffAccess(true), auth.authenticated(token => fetchStaffIdentity(token, owner))])
+  return identity
 }, '账号资料加载失败，请重新加载。')
-function accountLabel(value: string) {
-  const email = /^([^@\s]+)@([^@\s]+)$/.exec(value)
-  if (email) return email[1].slice(0, 1) + '•••@' + email[2]
-  if (/^\+?\d{8,18}$/.test(value)) return value.slice(0, 3) + '••••' + value.slice(-4)
-  return value
-}
-
-const accountName = computed(() => accountLabel(data.value?.displayName?.trim() || (auth.staff ? 'TMS 业务账号' : '货主账号')))
+let activePage = false
+watch([() => auth.session?.user?.id, () => auth.staff], () => {
+  reset()
+  if (activePage && auth.session) void load()
+}, { flush: 'pre' })
+const accountName = computed(() => maskedAccount(data.value?.displayName?.trim() || (auth.staff ? '运输业务员' : '货主账号')))
+const { photo: accountPhoto, rejectPhoto } = useAccountPhoto(
+  () => data.value,
+  () => auth.session?.user,
+  () => auth.authenticated(fetchAccountUser, { retryUnauthorized: false }),
+)
 const accountDetail = computed(() => {
-  const email = auth.session?.user?.email
-  if (!email) return undefined
-  const masked = accountLabel(email)
-  return masked === accountName.value ? undefined : masked
+  const masked = maskedAccount(auth.session?.user?.email || auth.session?.user?.phone || '')
+  // Keep the masked account intact when a long company name fills the first line.
+  let separator = ' · '
+  // #ifdef APP && VUE3-VAPOR
+  separator = '\n'
+  // #endif
+  return [auth.staff ? data.value?.tenantName : '', masked !== accountName.value ? masked : ''].filter(Boolean).join(separator) || undefined
 })
-const groups = computed(() => [
-  { title: '基础数据', keys: auth.staff || demo.value ? MASTER_DATA.filter((key) => auth.permits(key)) : ['cargo', 'address'] as WorkspaceKey[] },
-  { title: '业务结算', keys: auth.staff || demo.value ? SETTLEMENT.filter((key) => auth.permits(key)) : ['customerSettlement'] as WorkspaceKey[] }
-].filter((item) => item.keys.length))
+const groups = computed(() => {
+  const sections: { title: string; keys: WorkspaceKey[] }[] = [
+    { title: '常用资料', keys: ['cargo', 'address'] },
+    { title: '运力档案', keys: ['driver', 'route', 'vehicle', 'trailer'] },
+    { title: '业务结算', keys: SETTLEMENT }
+  ]
+  function visible(key: WorkspaceKey) {
+    if (!auth.staff) return Boolean(customerWorkspaceUrl(key))
+    return auth.permits(key) && (!isMasterKind(key) || hasMasterButton(key, 'View', auth.staffButtons))
+  }
+  return sections.map(group => ({ ...group, keys: group.keys.filter(visible) })).filter(group => group.keys.length)
+})
 function refresh() { if (auth.guard()) return load() }
-onShow(refresh)
+onShow(() => { activePage = true; refresh() })
+onHide(() => { activePage = false })
 usePullDownRefresh(refresh, () => !busy.value && !logoutOpen.value)
 
 function settings() { uni.navigateTo({ url: '/pages/settings/index' }) }
 
-function localPage(key: WorkspaceKey) {
-  if (!auth.staff && (key === 'cargo' || key === 'address')) return '/pages/mine/saved?kind=' + key
-  if (!auth.staff && key === 'customerSettlement') return '/pages/mine/statements'
-  if (auth.staff && isBusinessKey(key) && key !== 'driverSettlement') return '/pages/business/index?key=' + key
-  if (key === 'driverSettlement') return '/pages/mine/driver-settlement'
-  return ''
-}
-
 function openFeature(key: WorkspaceKey) {
-  const url = localPage(key)
+  const url = auth.staff ? staffWorkspaceUrl(key) : customerWorkspaceUrl(key)
   if (url) uni.navigateTo({ url })
-  else openWorkspace(key)
 }
 
 </script>
 
 <template>
   <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page shipper-page mobile-page mobile-business-account', themeName]">
-    <MobileTopBar capsule="always" title="我的" :eyebrow="demo ? '演示模式' : undefined" />
+    <ShipperRootHeader tab="mine" title="我的" />
     <view :style="sceneMotion" class="shipper-content shipper-content--tabbed" role="main">
       <MobileAccountOverview
-        :name="accountName" :detail="accountDetail" :initials="Boolean(data?.displayName)"
+        :name="accountName" :detail="accountDetail" :avatar-url="accountPhoto" :initials="Boolean(data?.displayName && !data.displayName.includes('@'))"
         :loading="!data && !error" :error="error"
         appearance-label="外观设置" :theme-name="preset.name" :theme-color="preset.color"
-        can-sign-out :sign-out-label="logoutLabel"
+        can-sign-out sign-out-label="退出登录"
+        @avatar-error="rejectPhoto"
         @appearance="settings" @sign-out="logoutOpen = true" @retry="refresh"
       >
         <template #identity-details>
@@ -91,7 +103,7 @@ function openFeature(key: WorkspaceKey) {
               <text class="mobile-row__label" translate="no">{{ data.customerName }}</text>
             </view>
           </view>
-          <view v-if="data?.tenantName" class="mobile-row mobile-row--static">
+          <view v-if="!auth.staff && data?.tenantName" class="mobile-row mobile-row--static">
             <view class="mobile-row__body">
               <text class="mobile-row__detail">物流服务商</text>
               <text class="mobile-row__label" translate="no">{{ data.tenantName }}</text>
@@ -99,13 +111,15 @@ function openFeature(key: WorkspaceKey) {
           </view>
         </template>
         <template #services>
-          <view v-for="group in groups" :key="group.title" class="mine-service-group mobile-group-section">
+          <view v-for="group in groups" :key="group.title" class="mobile-account-overview__section mobile-group-section">
             <MobileSectionHeading :title="group.title" />
             <view class="mobile-group">
-              <MobileAction v-for="key in group.keys" :key="key" class="mobile-row mobile-business-account__row" @click="openFeature(key)">
-                <view class="mobile-row__icon" aria-hidden="true"><MobileIcon :name="workspace(key).icon" size="17px" /></view>
+              <MobileAction v-for="key in group.keys" :key="key" class="mobile-row mobile-business-account__row" variant="row" wrap @click="openFeature(key)">
+                <!-- #ifdef APP && VUE3-VAPOR -->
+                <view v-if="key !== group.keys[0]" class="mobile-row__divider" aria-hidden="true" />
+                <!-- #endif -->
+                <view class="mobile-row__icon" aria-hidden="true"><MobileIcon :name="workspace(key).icon" tone="accent" size="18px" /></view>
                 <text class="mobile-row__body mobile-row__label">{{ workspace(key).title }}</text>
-                <text v-if="!localPage(key)" class="mobile-row__detail mine-product" aria-hidden="true">{{ workspaceProduct(key) }}</text>
                 <MobileIcon class="mobile-row__chevron" name="chevron" size="14px" aria-hidden="true" />
               </MobileAction>
             </view>
@@ -117,11 +131,6 @@ function openFeature(key: WorkspaceKey) {
       </MobileAccountOverview>
     </view>
     <TmsBottomNav active="mine" />
-    <MobileSignOutDialog v-model="logoutOpen" :sign-out="auth.logout" :demo="demo" />
+    <MobileSignOutDialog v-model="logoutOpen" :sign-out="auth.logout" />
   </MobileWorkspace>
 </template>
-
-<style scoped>
-.mine-product { flex-shrink: 0; white-space: nowrap; }
-.mine-service-group { margin-top: var(--mobile-business-account-stack); }
-</style>

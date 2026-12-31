@@ -2,7 +2,7 @@ import { runtimeFailure } from '@mobile-core/runtime-failure'
 import { parseLoginAccount } from '@mobile-core/account'
 import { authErrorCode, refreshGrantPath } from '@mobile-core/session-snapshot'
 import type { Session } from './types'
-import { numberRuleMessage } from '@/domain/number-rule'
+import { numberRuleMessage } from '@/utils/records/number-rule'
 
 const URL = (
   // #ifdef MP-WEIXIN
@@ -14,12 +14,12 @@ const KEY = import.meta.env.VITE_SUPABASE_KEY?.trim() || ''
 
 export { URL as SUPABASE_URL, KEY as SUPABASE_KEY }
 export const hasSupabaseConfig = Boolean(URL && KEY)
-export const demoEnabled = import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO === 'true'
 
 const errorMessages: Record<string, string> = {
   invalid_credentials: '手机号、邮箱或密码不正确。',
   invalid_account: '请输入有效的手机号或邮箱。',
   AMBIGUOUS_ACCOUNT: '该手机号对应多个账号，请使用邮箱登录。',
+  WORKFLOW_NOT_CONFIGURED: '此业务尚未启用审批流程。请联系管理员配置后再提交。',
   email_not_confirmed: '请验证邮箱后再登录。',
   phone_not_confirmed: '请验证手机号后再登录。',
   SHIPPER_NOT_BOUND: '此账号尚未开通货主服务，请联系物流服务商。',
@@ -50,7 +50,7 @@ export function userMessage(error: unknown, fallback = '请求失败，请稍后
   return error.networkMessage ?? fallback
 }
 
-export function request<T>(path: string, data: object = {}, token?: string, method: 'POST' | 'GET' = 'POST'): Promise<T> {
+export function request<T>(path: string, data: object = {}, token?: string, method: 'POST' | 'GET' = 'POST', tenantId?: string): Promise<T> {
   if (!hasSupabaseConfig) {
     return Promise.reject(new ApiError(0, '', '尚未配置货主服务，请联系管理员。'))
   }
@@ -62,6 +62,7 @@ export function request<T>(path: string, data: object = {}, token?: string, meth
       header: {
         apikey: KEY,
         'Content-Type': 'application/json',
+        ...(tenantId ? { 'x-art-tenant-scope': tenantId } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {})
       },
       data,
@@ -69,7 +70,9 @@ export function request<T>(path: string, data: object = {}, token?: string, meth
         if (statusCode >= 200 && statusCode < 300) {
           resolve(body as T)
         } else {
-          reject(new ApiError(statusCode, authErrorCode(body),
+          const noFlow = path.startsWith('/rest/v1/rpc/') && statusCode === 400 &&
+            (body as { message?: string } | null)?.message === '当前业务类型没有已启用的审批流程'
+          reject(new ApiError(statusCode, noFlow ? 'WORKFLOW_NOT_CONFIGURED' : authErrorCode(body),
             path.startsWith('/rest/v1/rpc/') ? numberRuleMessage(body) : undefined))
         }
       },
@@ -89,15 +92,12 @@ export async function loginWithPassword(identifier: string, password: string) {
   const passwordEndpoint = '/auth/v1/token?grant_type=password'
   if (account.type === 'email') return request<Session>(passwordEndpoint, { email: account.value, password })
 
-  try {
-    return await request<Session>(passwordEndpoint, { phone: account.value, password })
-  } catch (error) {
-    if (!(error instanceof ApiError) || !['invalid_credentials', 'phone_provider_disabled'].includes(error.code)) throw error
-    // Existing Web TMS accounts may store the phone in their business profile.
-    const result = await request<{ session: Session }>('/functions/v1/login-with-phone', { app: 'shipper', phone: account.local, password }, KEY)
-    if (!result?.session?.access_token) throw new ApiError(502, 'INVALID_LOGIN_SESSION', '登录服务暂时不可用，请稍后重试。')
-    return result.session
-  }
+  // TMS login phones belong to customer or staff profiles. Only the server
+  // can disambiguate those identities before checking the password.
+  const phone = account.local.replace(/^\+86(?=1\d{10}$)/, '')
+  const result = await request<{ session: Session }>('/functions/v1/login-with-phone', { app: 'shipper', phone, password }, KEY)
+  if (!result?.session?.access_token) throw new ApiError(502, 'INVALID_LOGIN_SESSION', '登录服务暂时不可用，请稍后重试。')
+  return result.session
 }
 
 export async function exchangeWechatPhoneCode(phoneCode: string) {
@@ -120,9 +120,12 @@ export async function bindWechatPhoneCode(phoneCode: string, token: string) {
 export const refreshToken = (refresh_token: string) =>
   request<Session>(refreshGrantPath, { refresh_token })
 
+export function fetchAccountUser(token: string) {
+  return request<{ id: string; user_metadata?: Record<string, unknown> }>('/auth/v1/user', {}, token, 'GET')
+}
+
 export const revokeSession = (token: string) => request<void>('/auth/v1/logout?scope=local', {}, token)
 
 export function receiptUrl(path: string) {
-  if (path.startsWith('/static/demo/')) return `${import.meta.env.BASE_URL}${path.slice(1)}`
   return `${URL}/storage/v1/object/public/attachments/${path.split('/').map(encodeURIComponent).join('/')}`
 }

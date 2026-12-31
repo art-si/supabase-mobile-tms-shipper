@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import test from 'node:test'
 
-const code = stripTypeScriptTypes(readFileSync(new URL('../src/domain/approval-facts.ts', import.meta.url), 'utf8'))
+const code = stripTypeScriptTypes(readFileSync(new URL('../src/utils/finance/approval-facts.ts', import.meta.url), 'utf8'))
   .replace('@mobile-core/money', new URL('../src/_mobile-core/money.ts', import.meta.url).href)
 const { approvalFacts } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
 const fact = (label, value) => ({ label, value })

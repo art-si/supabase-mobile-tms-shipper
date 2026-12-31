@@ -6,7 +6,6 @@ interface WorkspaceEntry {
   path: string
   menu: string
   permission?: string
-  instruction?: string
 }
 
 const pending = { path: '/tms/waybill-management/pending', menu: 'TmsPendingWaybillList', icon: 'waybill' } as const
@@ -20,8 +19,18 @@ function decision(title: string, slug: string, menu: string, icon: MobileIconNam
 }
 
 export const WORKSPACES = {
+  exceptions: { title: '异常报备', icon: 'warning', path: '/tms/operations-analysis/order-exceptions', menu: 'TmsReportOrderExceptions' },
+  waybillList: { title: '运单列表', icon: 'waybill', path: '/tms/order-list', menu: 'TmsOrderList', permission: 'TmsOrderList:View' },
+  orderQuery: { title: '运输订单综合查询', icon: 'document', path: '/tms/order-query', menu: 'TmsOrderQuery', permission: 'TmsOrderQuery:View' },
+  pickupAppointment: { title: '提货预约', icon: 'box', path: '/tms/waybill-management/pickup-appointment', menu: 'TmsPickupAppointment' },
+  deliveryAppointment: { title: '送货预约', icon: 'vehicle', path: '/tms/waybill-management/delivery-appointment', menu: 'TmsDeliveryAppointment' },
+  serviceCase: { title: '投诉咨询', icon: 'document', path: '/tms/basic-data/service-case', menu: 'TmsServiceCase', permission: 'TmsServiceCase:View' },
+  blacklist: { title: '司机黑名单', icon: 'warning', path: '/tms/basic-data/driver-blacklist', menu: 'TmsDriverBlacklist', permission: 'TmsDriverBlacklist:View' },
+  driverCertification: { title: '司机认证', icon: 'user', path: '/tms/basic-data/driver', menu: 'TmsDriver', permission: 'TmsDriver:View' },
+  companyCertification: { title: '公司认证', icon: 'document', path: '/tms/basic-data/company-certification', menu: 'TmsCompanyCertification', permission: 'TmsCompanyCertification:View' },
   approval: { title: '审批工作台', icon: 'check', path: '/workflow/workbench', menu: 'WorkflowWorkbench' },
   delivery: { title: '签收与回单', icon: 'receipt', path: '/tms/delivery-management', menu: 'TmsDeliveryManagement', permission: 'TmsDeliveryManagement:View' },
+  contract: { title: '运输合同', icon: 'document', path: '/tms/basic-data/contract', menu: 'TmsContract', permission: 'TmsContract:View' },
   driverQuery: { title: '司机综合查询', icon: 'user', path: '/tms/driver-query', menu: 'TmsDriverQuery', permission: 'TmsDriverQuery:View' },
   monthly: decision('月度经营总览看板', 'monthly-overview', 'TmsReportMonthlyOverview', 'document'),
   tracking: decision('应收账款跟踪表', 'receivables', 'TmsReportReceivables', 'receipt'),
@@ -39,20 +48,16 @@ export const WORKSPACES = {
   payment: finance('付款单', 'accounts-payable/payment', 'FinancePayablePayment', 'expense'),
   payable: finance('财务应付单', 'accounts-payable/purchase-payable', 'FinancePurchasePayable', 'receipt'),
   receipt: finance('收款单', 'accounts-receivable/receipt', 'FinanceReceipt', 'receipt'),
+  refund: finance('收款退款单', 'accounts-receivable/receipt-refund', 'FinanceReceiptRefund', 'receipt'),
   receivable: finance('财务应收单', 'accounts-receivable/financial-receivable', 'FinanceFinancialReceivable'),
-  accountSet: finance('账套', 'accounting/account-set', 'FinanceAccountSet'),
-  fundAccount: { title: '资金账户', icon: 'expense', path: '/fms/treasury/fund-account', menu: 'FinanceFundAccount' },
-  payee: finance('收款信息', 'everyone-expense/payee-information', 'FinancePayeeInformation', 'user'),
-  qaCustomer: { title: '测试客户', icon: 'user', path: '/tms/basic-data/customer', menu: 'TmsCustomer', permission: 'TmsCustomer:View' },
-  qaOpening: { title: '零期初', icon: 'document', path: '/fms/accounting/opening-balance', menu: 'FinanceOpeningBalance' },
   invoice: finance('发票管理', 'settlement/invoice-management', 'FinanceInvoiceManagement', 'receipt'),
   profit: { title: '运单利润', icon: 'waybill', path: '/fms/settlement/waybill-profit', menu: 'FinanceWaybillProfit' },
   open: { title: '发货开单', icon: 'box', path: '/tms/order-open', menu: 'TmsOrderOpen', permission: 'TmsOrderOpen:Create' },
   pending: { title: '待配载运单', ...pending },
   loaded: { title: '已配载运单', icon: 'vehicle', path: '/tms/waybill-management/loaded', menu: 'TmsLoadedWaybillList' },
-  dispatch: { title: '配载', ...pending, permission: 'TmsPendingWaybillList:Dispatch', instruction: '在待配载列表选择运输单，再点「配载调度」。' },
-  merge: { title: '合单', ...pending, permission: 'TmsPendingWaybillList:Merge', instruction: '勾选允许合单的多张运输单，再点「合单配载」。' },
-  split: { title: '拆单', ...pending, permission: 'TmsPendingWaybillList:Split', instruction: '选择原始运输单，点「拆单配载」并填各批货量。' },
+  dispatch: { title: '配载', ...pending, permission: 'TmsPendingWaybillList:Dispatch' },
+  merge: { title: '合单', ...pending, permission: 'TmsPendingWaybillList:Merge' },
+  split: { title: '拆单', ...pending, permission: 'TmsPendingWaybillList:Split' },
   cargo: { title: '常用货物', icon: 'box', path: '/tms/basic-data/cargo', menu: 'TmsCargo' },
   address: { title: '地址', icon: 'location', path: '/tms/basic-data/customer-address', menu: 'TmsCustomerAddress' },
   driver: { title: '司机管理', icon: 'user', path: '/tms/basic-data/driver', menu: 'TmsDriver' },
@@ -61,38 +66,30 @@ export const WORKSPACES = {
   trailer: { title: '挂车管理', icon: 'vehicle', path: '/vms/trailer-manage', menu: 'TrailerManage' },
   customerSettlement: { title: '客户对账', icon: 'receipt', path: '/fms/settlement/customer-settlement', menu: 'FinanceCustomerSettlement', permission: 'FinanceCustomerSettlement:View' },
   carrierSettlement: { title: '承运商对账', icon: 'document', path: '/fms/settlement/carrier-settlement', menu: 'FinanceCarrierSettlement', permission: 'FinanceCarrierSettlement:View' },
-  driverSettlement: { title: '司机对账', icon: 'user', path: '/tms/driver-query', menu: 'TmsDriverQuery', permission: 'TmsDriverQuery:View', instruction: '选择司机并打开详情，核对司机费用明细、借还款和报销记录。' },
+  driverSettlement: { title: '司机对账', icon: 'user', path: '/tms/driver-query', menu: 'TmsDriverQuery', permission: 'TmsDriverQuery:View' },
   expenses: { title: '运单费用', icon: 'expense', path: '/fms/settlement/waybill-cost', menu: 'FinanceWaybillCost', permission: 'FinanceWaybillCost:View' }
 } satisfies Record<string, WorkspaceEntry>
 
 export type WorkspaceKey = keyof typeof WORKSPACES
 export const MASTER_DATA: WorkspaceKey[] = ['cargo', 'address', 'driver', 'route', 'vehicle', 'trailer']
 export const SETTLEMENT: WorkspaceKey[] = ['customerSettlement', 'carrierSettlement', 'driverSettlement', 'expenses']
-export const setupKeys = ['accountSet', 'fundAccount', 'payee', 'qaCustomer', 'qaOpening'] as const
-export type SetupKey = typeof setupKeys[number]
-export function isSetupKey(value: unknown): value is SetupKey {
-  return setupKeys.some(key => key === value)
-}
-
 export const BUSINESS_GROUPS = [
   { tab: '业务', title: '流程审批', keys: ['approval'] },
-  { tab: '业务', title: '运输管理', keys: ['delivery', 'driverQuery'] },
+  { tab: '业务', title: '运输管理', keys: ['waybillList', 'pickupAppointment', 'deliveryAppointment', 'exceptions', 'orderQuery', 'delivery', 'driverQuery', 'contract'] },
+  { tab: '业务', title: '认证与服务', keys: ['driverCertification', 'companyCertification', 'serviceCase', 'blacklist'] },
   { tab: '财务', title: '人人费用', keys: ['travel', 'loan', 'reimbursement', 'repayment'] },
   { tab: '财务', title: '应付款管理', keys: ['paymentRequest', 'payment', 'payable'] },
-  { tab: '财务', title: '应收款管理', keys: ['receipt', 'receivable'] },
+  { tab: '财务', title: '应收款管理', keys: ['receipt', 'refund', 'receivable'] },
   { tab: '财务', title: '业务结算', keys: ['driverSettlement', 'customerSettlement', 'carrierSettlement', 'invoice', 'expenses', 'profit'] },
-  { tab: '财务', title: '财务基础资料', keys: setupKeys },
   { tab: '经营', title: '经营决策', keys: ['monthly', 'tracking', 'vehicleProfit', 'routeProfit', 'productivity', 'orderProfit', 'customerProfit', 'risk'] }
 ] as const satisfies ReadonlyArray<{ tab: string; title: string; keys: readonly WorkspaceKey[] }>
-type BusinessEntry = typeof BUSINESS_GROUPS[number]['keys'][number]
-export type BusinessKey = Exclude<BusinessEntry, SetupKey>
+export const DECISIONS = BUSINESS_GROUPS.find(group => group.tab === '经营')!.keys
+export type BusinessKey = typeof BUSINESS_GROUPS[number]['keys'][number]
 export function isBusinessKey(value: unknown): value is BusinessKey {
-  return !isSetupKey(value) && BUSINESS_GROUPS.some(group => group.keys.some(key => key === value))
+  return BUSINESS_GROUPS.some(group => group.keys.some(key => key === value))
 }
-export function openBusiness(key: BusinessEntry) {
-  const url = isSetupKey(key) ? '/pages/finance/setup?key=' + key
-    : key === 'driverSettlement' ? '/pages/mine/driver-settlement' : '/pages/business/index?key=' + key
-  uni.navigateTo({ url })
+export function openBusiness(key: BusinessKey) {
+  uni.navigateTo({ url: staffWorkspaceUrl(key) })
 }
 
 export function workspace(key: WorkspaceKey): WorkspaceEntry { return WORKSPACES[key] }
@@ -105,43 +102,18 @@ export function isWorkspaceKey(value: unknown): value is WorkspaceKey {
   return typeof value === 'string' && Object.prototype.hasOwnProperty.call(WORKSPACES, value)
 }
 
-function workspaceBase(url?: string) {
-  const base = url?.trim().replace(/\/+$/, '') || ''
-  const match = /^(https?):\/\/([a-z0-9.-]+)(?::(\d+))?(?:\/[a-z0-9_-]+)*$/i.exec(base)
-  if (!match || (match[3] && (Number(match[3]) < 1 || Number(match[3]) > 65535))) return ''
-  if (match[1]?.toLowerCase() === 'https') return base
-  // #ifdef H5
-  const loopback = ['localhost', '127.0.0.1']
-  if (import.meta.env.DEV && loopback.includes(window.location.hostname) && loopback.includes(match[2] || '')) return base
-  // #endif
+/** Mobile destinations for staff menu entries and existing bookmarks. */
+export function staffWorkspaceUrl(key: WorkspaceKey) {
+  if (key === 'open') return '/pages/order/StaffCreate'
+  if (isDispatchWorkspaceKey(key)) return '/pages/order/index?mode=' + (key === 'loaded' ? 'loaded' : 'pending')
+  if (MASTER_DATA.includes(key)) return '/pages/mine/Master?key=' + key
+  if (key === 'driverSettlement') return '/pages/mine/DriverSettlement'
+  return '/pages/business/index?key=' + key
+}
+
+export function customerWorkspaceUrl(key: WorkspaceKey) {
+  if (key === 'cargo' || key === 'address') return '/pages/mine/Saved?kind=' + key
+  if (key === 'customerSettlement') return '/pages/mine/Statements'
+  if (key === 'open') return '/pages/order/Create'
   return ''
-}
-
-/** First-party mobile TMS only. Never send a session to a message-supplied URL. */
-export function mobileOrderUrl() {
-  const base = workspaceBase(import.meta.env.VITE_TMS_MOBILE_URL)
-  return base ? base + '/?fromShipper=1' : ''
-}
-
-export function workspaceUrl(path: string, query?: Record<string, string | number | boolean | null>, demo = false) {
-  if (path === WORKSPACES.open.path || path === WORKSPACES.pending.path || path === WORKSPACES.loaded.path) return ''
-  const configured = import.meta.env.VITE_TMS_WEB_URL?.trim()
-  const base = workspaceBase(configured || (demo ? import.meta.env.VITE_TMS_DEMO_WEB_URL : ''))
-  if (!base || !/^\/[a-z0-9_-][a-z0-9_/-]*$/i.test(path)) return ''
-  const params = Object.entries(query || {})
-    .filter(([, value]) => value !== null)
-    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
-    .join('&')
-  return `${base}/#${path}${params ? `?${params}` : ''}`
-}
-
-export function workspaceProduct(key: WorkspaceKey) {
-  if (key === 'open') return '移动 TMS'
-  return 'Web ' + workspace(key).path.split('/')[1].toUpperCase()
-}
-
-export function openWorkspace(key: WorkspaceKey, replace = false) {
-  const url = '/pages/workspace/index?key=' + key
-  if (replace) return uni.redirectTo({ url })
-  return uni.navigateTo({ url })
 }

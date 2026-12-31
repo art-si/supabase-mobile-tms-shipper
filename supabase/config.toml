@@ -1,5 +1,12 @@
 project_id = "supabase-mobile-tms-shipper"
 
+[db.seed]
+enabled = false
+sql_paths = []
+
+[inbucket]
+enabled = false
+
 [functions.tms-shipper]
 # The function validates the caller with Supabase Auth before calling the service-role RPC.
 verify_jwt = false

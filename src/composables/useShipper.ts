@@ -1,11 +1,10 @@
 import { onShow } from '@dcloudio/uni-app'
 import { computed, onScopeDispose, readonly, ref, shallowRef } from 'vue'
 import { createLatestRequest } from '@mobile-core/latest-request'
-import { demoApi } from '@/api/demo'
 import {
   createOrder, deleteItem, fetchDashboard, fetchOrder, fetchOrders, fetchSavedItems, fetchShipperProfile,
-  fetchStatement, fetchStatementsPage, fetchStations, fetchUpdates, readUpdate, saveItem
-} from '@/api/shipper'
+  fetchStatement, fetchStatementsPage, fetchStations, readUpdate, saveItem
+} from '@/api/shipper/shipper'
 import { ApiError, userMessage } from '@/api/supabase'
 import type { CustomerStatementCursor, OrderCreated, OrderQuery, SavedItemInput, SavedItemKind, ShipmentDraft } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
@@ -29,16 +28,14 @@ export function useShipmentRefresh(refresh: () => Promise<void>) {
 
 export function useShipper() {
   const auth = useAuthStore()
-  const shipmentOwner = computed(() => auth.demo ? 'demo' : auth.session?.user?.id)
+  const shipmentOwner = computed(() => auth.session?.user?.id)
   async function profile() {
-    if (auth.demo) return demoApi.profile()
     const owner = shipmentOwner.value
     const result = await auth.authenticated(fetchShipperProfile)
     if (owner && owner === shipmentOwner.value) auth.shipmentEntry = result.canCreate === true
     return result
   }
   async function dashboard() {
-    if (auth.demo) return demoApi.dashboard()
     const owner = shipmentOwner.value
     const result = await auth.authenticated(fetchDashboard)
     if (owner && owner === shipmentOwner.value) auth.shipmentEntry = result.profile.canCreate === true
@@ -46,7 +43,6 @@ export function useShipper() {
   }
   return {
     auth,
-    demo: computed(() => auth.demo),
     shipmentOwner,
     shipmentRevision: readonly(shipmentRevision),
     shipmentReceipt: (id: string) => {
@@ -55,31 +51,23 @@ export function useShipper() {
     },
     profile,
     dashboard,
-    showShipment: computed(() => !auth.staff && (auth.demo || auth.shipmentEntry === true)),
-    list: (query: OrderQuery) => auth.demo ? demoApi.list(query) : auth.authenticated((token) => fetchOrders(token, query)),
-    detail: (id: string) => auth.demo ? demoApi.detail(id) : auth.authenticated((token) => fetchOrder(token, id)),
-    stations: () => auth.demo ? demoApi.stations() : auth.authenticated(fetchStations),
-    messages: () => auth.demo ? demoApi.messages() : auth.authenticated(fetchUpdates),
-    readMessage: (id: string, createdAt: string) => auth.demo
-      ? demoApi.readMessage(id) : auth.authenticated((token) => readUpdate(token, id, createdAt)),
-    savedItems: (kind: SavedItemKind) => auth.demo
-      ? demoApi.savedItems(kind) : auth.authenticated((token) => fetchSavedItems(token, kind)),
-    saveItem: (kind: SavedItemKind, input: SavedItemInput) => auth.demo
-      ? demoApi.saveItem(kind, input) : auth.authenticated((token) => saveItem(token, kind, input)),
-    deleteItem: (kind: SavedItemKind, id: string) => auth.demo
-      ? demoApi.deleteItem(kind, id) : auth.authenticated((token) => deleteItem(token, kind, id)),
-    statementsPage: (cursor: CustomerStatementCursor | null) => auth.demo
-      ? demoApi.statementsPage(cursor) : auth.authenticated((token) => fetchStatementsPage(token, cursor)),
-    statement: (id: string) => auth.demo ? demoApi.statement(id) : auth.authenticated((token) => fetchStatement(token, id)),
+    showShipment: computed(() => !auth.staff && auth.shipmentEntry === true),
+    list: (query: OrderQuery) => auth.authenticated((token) => fetchOrders(token, query)),
+    detail: (id: string) => auth.authenticated((token) => fetchOrder(token, id)),
+    stations: () => auth.authenticated(fetchStations),
+    readMessage: (id: string, createdAt: string) => auth.authenticated((token) => readUpdate(token, id, createdAt)),
+    savedItems: (kind: SavedItemKind) => auth.authenticated((token) => fetchSavedItems(token, kind)),
+    saveItem: (kind: SavedItemKind, input: SavedItemInput) => auth.authenticated((token) => saveItem(token, kind, input)),
+    deleteItem: (kind: SavedItemKind, id: string) => auth.authenticated((token) => deleteItem(token, kind, id)),
+    statementsPage: (cursor: CustomerStatementCursor | null) => auth.authenticated((token) => fetchStatementsPage(token, cursor)),
+    statement: (id: string) => auth.authenticated((token) => fetchStatement(token, id)),
     create: async (requestId: string, draft: ShipmentDraft) => {
       const owner = shipmentOwner.value
-      if (!auth.demo && !(await profile()).canCreate) {
+      if (!(await profile()).canCreate) {
         throw new ApiError(403, 'SHIPPER_READ_ONLY')
       }
       if (!owner || shipmentOwner.value !== owner) throw new ApiError(401, '')
-      const result = auth.demo
-        ? await demoApi.create(requestId, draft)
-        : await auth.authenticated((token) => createOrder(token, requestId, draft))
+      const result = await auth.authenticated((token) => createOrder(token, requestId, draft))
       if (owner && owner === shipmentOwner.value) lastShipment.value = { owner, receipt: result }
       shipmentRevision.value++
       return result

@@ -23,6 +23,7 @@ export type OrderFilter = 'all' | OrderGroup
 
 export interface ShipperProfile {
   displayName: string
+  avatarUrl?: string
   customerName: string
   tenantName: string
   canCreate: boolean

@@ -1,12 +1,14 @@
 import { ApiError, request } from './supabase'
-import { rpc, STAFF_PAGE_SIZE } from './staff'
+import { rpc, STAFF_PAGE_SIZE } from './staff/staff'
 import { workspace, type BusinessKey } from '@/utils/workspace'
-import { paymentMode } from '@/domain/expense'
+import { canRegisterPayment, testPaymentRecord } from '@/utils/finance/expense'
 
 export type Row = Record<string, unknown>
 export type Queue = 'pending' | 'handled' | 'initiated'
+export type OrderFilters = { shipping: string; receiving: string; status: string }
 export type BusinessQuery = {
-  key: BusinessKey; keyword: string; queue: Queue; start: string; end: string
+  key: BusinessKey; keyword: string; queue: Queue; start: string; end: string; recordId?: string
+  orderFilters?: OrderFilters
 }
 export type Result = { records: Row[]; total: number; summary?: Row }
 export function object(value: unknown): Row {
@@ -28,7 +30,8 @@ const listRpc: Partial<Record<BusinessKey, string>> = {
   expenses: 'tms_list_waybill_costs_secure',
   invoice: 'tms_list_invoices_secure',
   profit: 'tms_list_waybill_profits_secure',
-  driverQuery: 'tms_list_drivers_secure'
+  driverQuery: 'tms_list_drivers_secure',
+  driverCertification: 'tms_list_drivers_secure'
 }
 
 export function isReport(key: BusinessKey) {
@@ -53,6 +56,7 @@ async function personalList(token: string, uid: string, query: BusinessQuery, of
     if (users.length !== 1 || !users[0].id) throw new ApiError(403, '')
     const actor = 'eq.' + users[0].id
     const fields = 'id,business_title,initiator_name_snapshot,current_node_name,started_at,status'
+    if (query.recordId) params[queue === 'initiated' ? 'id' : 'instance_id'] = 'eq.' + query.recordId
     if (queue === 'initiated') {
       table = 'wf_instance'
       search = 'business_title'
@@ -68,12 +72,14 @@ async function personalList(token: string, uid: string, query: BusinessQuery, of
     }
   } else if (key === 'repayment') {
     table = 'fms_travel_repayment'
+    params.is_demo = 'eq.false'
     search = 'repayment_no'
     params.select = 'id,repayment_no,applicant_name,repayment_date,expense_department_name,reason,current_handler,status,attachment_urls,approved_amount,amount,received_amount,is_demo,loan:fms_travel_loan(loan_no)'
     params.order = 'repayment_date.desc,create_time.desc,id.desc'
   } else {
     const loan = key === 'loan'
     table = loan ? 'fms_travel_loan' : 'fms_travel_application'
+    if (loan) params.is_demo = 'eq.false'
     search = loan ? 'loan_no' : 'application_no'
     params.select = 'id,applicant_name,application_date,expense_department_name,reason,current_handler,status,attachment_urls,approved_amount,' +
       (loan ? 'loan_no,loan_amount,repayment_date,repaid_amount,remaining_balance,paid_amount,is_demo' : 'application_no,requested_amount,estimated_days')
@@ -91,13 +97,72 @@ export async function fetchBusiness(token: string, uid: string, query: BusinessQ
   const pagedQuery = { keyword, size: STAFF_PAGE_SIZE, current: offset / STAFF_PAGE_SIZE + 1 }
   let result: Row
   if (isReport(key)) {
-    result = await rpc(token, 'tms_management_report', {
+    const params = {
       p_report: workspace(key).path.split('/').pop(), p_start: start, p_end: end,
       p_keyword: keyword || null, p_offset: offset, p_limit: STAFF_PAGE_SIZE
+    }
+    const [period, year] = await Promise.all([
+      rpc<Row>(token, 'tms_management_report', params),
+      key === 'monthly' && !offset ? rpc<Row>(token, 'tms_management_report', {
+        ...params, p_start: end.slice(0, 4) + '-01-01', p_limit: 1
+      }) : undefined
+    ])
+    result = period
+    if (year) {
+      const totals = object(year.summary)
+      result.summary = { ...object(period.summary), ytd_end: end, ytd_revenue: totals.revenue,
+        ytd_cost: totals.reconciled_cost, ytd_profit: totals.reconciled_profit }
+    }
+  } else if (key === 'contract') {
+    result = await rpc(token, 'tms_list_contracts_secure', {
+      ...page, p_keyword: keyword || null, p_record_id: query.recordId || null, p_purpose: 'list'
     })
+  } else if (key === 'exceptions') {
+    const records = await read(token,'tms_order_exception',{
+      select:'id,status,exception_type,stage,description,occurred_at,damage_amount,claim_amount,resolution_note,order:tms_order!inner(order_no)',
+      order:'created_at.desc,id',offset,limit:STAFF_PAGE_SIZE+1,
+      ...(keyword ? { 'order.order_no':'ilike.*' + keyword.replace(/[\\%_*]/g, '\\$&') + '*' } : {})
+    })
+    return {records:records.slice(0,STAFF_PAGE_SIZE),total:offset+records.length}
+  } else if (key === 'serviceCase') {
+    const records = await read(token, 'tms_service_case', {
+      select: '*', order: 'submitted_at.desc,id', offset, limit: STAFF_PAGE_SIZE + 1,
+      ...(keyword ? { or: '(' + ['service_no','title','waybill_no'].map(field =>
+        field + '.ilike."%' + keyword.replace(/[\\%_*"]/g, '\\$&') + '%"').join(',') + ')' } : {})
+    })
+    return { records: records.slice(0, STAFF_PAGE_SIZE), total: offset + records.length }
+  } else if (key === 'companyCertification') {
+    const records = rows(await rpc(token, 'tms_list_company_certification_secure', { p_tenant_id: null }))
+      .filter(row => !keyword || String(row.tenant_name).includes(keyword))
+    return { records: records.slice(offset, offset + STAFF_PAGE_SIZE), total: records.length }
+  } else if (key === 'blacklist') {
+    result = await rpc(token, 'tms_list_driver_blacklist_secure', {
+      ...page, p_driver_name: keyword || null, p_phone: null, p_organization_name: null
+    })
+  } else if (key === 'waybillList' || key === 'orderQuery') {
+    const filters = key === 'orderQuery' ? query.orderFilters : undefined
+    result = await rpc(token, 'tms_list_orders_secure', {
+      ...page, p_scope: 'order_list', p_record_id: query.recordId || null, p_cargo_keyword: keyword || null,
+      p_shipping_keyword: filters?.shipping.trim() || null, p_receiving_keyword: filters?.receiving.trim() || null,
+      p_order_status: filters?.status || null
+    })
+  } else if (key === 'pickupAppointment' || key === 'deliveryAppointment') {
+    const kind = key === 'pickupAppointment' ? 'pickup' : 'delivery'
+    result = await rpc(token, 'tms_list_dispatch_workbench_secure', {
+      ...page, p_mode: 'loaded', p_count_only: false, p_filters: keyword ? { cargo_keyword: keyword } : {}
+    })
+    const tasks = rows(result.records)
+    if (tasks.length) {
+      const appointments = rows(await rpc(token, 'tms_list_waybill_appointments_secure', {
+        p_kind: kind, p_waybill_ids: tasks.map(task => task.id)
+      }))
+      result.records = tasks.map(task => ({ ...task, appointments: appointments.filter(a =>
+        Array.isArray(a.selectedWaybillIds) && a.selectedWaybillIds.includes(task.id)) }))
+    }
   } else if (key === 'delivery') {
     result = await rpc(token, 'tms_list_orders_secure', {
-      ...page, p_scope: 'delivery_list', p_order_statuses: ['signed', 'completed'], p_cargo_keyword: keyword || null
+      ...page, p_scope: 'delivery_list', p_record_id:query.recordId || null,
+      p_order_statuses: ['signed', 'completed'], p_cargo_keyword: keyword || null
     })
   } else if (key === 'paymentRequest' || key === 'payment') {
     result = await rpc(token, 'fms_payable_settlement_list_secure', {
@@ -107,9 +172,9 @@ export async function fetchBusiness(token: string, uid: string, query: BusinessQ
     result = await rpc(token, 'fms_purchase_payable_list_secure', {
       p_kind: 'financial', p_keyword: keyword, p_id: null, p_filters: {}, p_limit: STAFF_PAGE_SIZE, p_offset: offset
     })
-  } else if (key === 'receipt' || key === 'receivable') {
+  } else if (key === 'receipt' || key === 'refund' || key === 'receivable') {
     result = await rpc(token, 'fms_receivable_workspace_secure', {
-      p_kind: key === 'receipt' ? 'receipt' : 'financial', p_query: pagedQuery
+      p_kind: key === 'receivable' ? 'financial' : key, p_query: pagedQuery
     })
   } else {
     const name = listRpc[key]
@@ -125,6 +190,11 @@ export async function fetchDetails(token: string, key: BusinessKey, id: string) 
     const snapshot = object(await rpc(token, 'get_workflow_business_snapshot', { p_instance_id: id }))
     if (!snapshot.title || !Array.isArray(snapshot.fields) || !Array.isArray(snapshot.metrics)) throw new ApiError(502, 'INVALID_SNAPSHOT')
     return snapshot
+  }
+  if (key === 'contract') {
+    const contract = object(await rpc(token, 'tms_get_contract_secure', { p_id: id }))
+    if (contract.id !== id) throw new ApiError(404, 'SHIPPER_RECORD_NOT_FOUND')
+    return { contract }
   }
   if (key === 'repayment') {
     const expenseLines = await read(token, 'fms_travel_repayment_item', {
@@ -145,7 +215,7 @@ export async function fetchDetails(token: string, key: BusinessKey, id: string) 
     const detail = object(await rpc(token, 'tms_get_expense_reimbursement_secure', { p_id: id }))
     if (detail.id !== id) throw new ApiError(502, 'INVALID_REIMBURSEMENT')
     return { items: detail.items, expenseLines: detail.travel_lines, basis_urls: detail.basis_urls,
-      paymentMode: paymentMode(key, detail), tenant_id: detail.tenant_id }
+      canRegisterPayment: canRegisterPayment(key, detail), tenant_id: detail.tenant_id }
   }
   if (key === 'customerSettlement' || key === 'carrierSettlement') {
     const name = key === 'customerSettlement' ? 'tms_get_customer_statement_secure' : 'tms_get_carrier_statement_secure'
@@ -163,6 +233,7 @@ const workflows: Partial<Record<BusinessKey, string>> = {
   invoice: 'tms_invoice', expenses: 'tms_waybill_cost'
 }
 const documentActions: Partial<Record<BusinessKey, string>> = {
+  refund: 'fms_act_receivable_refund_secure',
   paymentRequest: 'fms_act_payable_settlement_secure', payment: 'fms_act_payable_settlement_secure',
   payable: 'fms_act_purchase_payable_secure', receipt: 'fms_act_receipt_secure', receivable: 'fms_act_receivable_document_secure'
 }
@@ -179,6 +250,7 @@ export function allowedActions(key: BusinessKey, status: string, buttons: string
 
 export function actOnBusiness(token: string, key: BusinessKey, row: Row, title: string, action: Decision, comment: string) {
   if (!row.id) throw new ApiError(400, '')
+  if (testPaymentRecord(row)) throw new ApiError(403, '')
   const requestKey = [row.id, action, Date.now().toString(36), Math.random().toString(36).slice(2)].join('-')
   if (key === 'approval' && action !== 'submit') {
     return rpc(token, 'act_workflow_task', {
@@ -198,7 +270,7 @@ export function actOnBusiness(token: string, key: BusinessKey, row: Row, title: 
   }
   const name = documentActions[key]
   if (!name || action === 'reject') throw new ApiError(403, '')
-  return rpc(token, name, key === 'receipt' || key === 'receivable'
+  return rpc(token, name, key === 'receipt' || key === 'refund' || key === 'receivable'
     ? { p_id: row.id, p_action: action }
     : { p_ids: [row.id], p_action: action, p_reason: '', ...(key === 'payable' ? { p_amount: null } : {}) })
 }
