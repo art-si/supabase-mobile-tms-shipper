@@ -2,9 +2,10 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import test from 'node:test'
+import { coreUrl } from './page-controls.mjs'
 
 const code = stripTypeScriptTypes(readFileSync(new URL('../src/utils/finance/approval-facts.ts', import.meta.url), 'utf8'))
-  .replace('@mobile-core/money', new URL('../src/_mobile-core/money.ts', import.meta.url).href)
+  .replace(/@mobile-core\/(money|record-id|api-values)\b/g, (_, name) => coreUrl(name + '.ts'))
 const { approvalFacts } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
 const fact = (label, value) => ({ label, value })
 

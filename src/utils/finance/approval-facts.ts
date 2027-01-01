@@ -1,3 +1,5 @@
+import { isRecord } from '@mobile-core/api-values'
+import { isRecordId } from '@mobile-core/record-id'
 import { formatCnyAmount } from '@mobile-core/money'
 import type { Row } from '@/api/business'
 
@@ -22,7 +24,6 @@ const numbers: Record<string, string> = {
   tms_expense_reimbursement: '报销单号', tms_invoice: '发票号码'
 }
 const privateLabel = /账号|帐号|账户(?!数)|卡号|银行|开户|流水|密码|密钥|证件|身份证|电话|手机|邮箱|地址|工资|薪资|税号|凭证原文|隐私|隐藏|敏感|token|secret|password|bank_?account|account_?no|phone|email/i
-const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
 
 function text(value: unknown): string {
   if (typeof value === 'number' && Number.isFinite(value)) return String(value)
@@ -37,7 +38,7 @@ function text(value: unknown): string {
       raw = parsed.trim()
     } catch { return '' }
   }
-  if (!raw || raw === 'null' || raw.startsWith('{') || raw.startsWith('[') || uuid.test(raw)) return ''
+  if (!raw || raw === 'null' || raw.startsWith('{') || raw.startsWith('[') || isRecordId(raw)) return ''
   return raw === 'true' ? '是' : raw === 'false' ? '否' : raw
 }
 
@@ -68,14 +69,14 @@ export function approvalFacts(snapshot: Row) {
   for (const group of [snapshot.metrics, snapshot.fields]) {
     if (!Array.isArray(group)) continue
     for (const item of group) {
-      if (!item || typeof item !== 'object' || Array.isArray(item)) continue
+      if (!isRecord(item)) continue
       const raw = text(item.label || item.key)
       const key = raw.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase())
       const label = labelFor(key, kind)
       const access = item.access ?? item.accessLevel ?? item.access_level
       if (!label || privateLabel.test(raw) || privateLabel.test(text(item.key)) ||
         item.hidden || item.isHidden || item.is_hidden || item.visible === false || item.sensitive || item.isSensitive || item.is_sensitive ||
-        (access && !['read', 'edit', 'masked'].includes(access))) continue
+        (access && access !== 'read' && access !== 'edit' && access !== 'masked')) continue
       const value = item.masked || item.isMasked || item.is_masked || access === 'masked' ? '***' : text(item.value)
       const display = /金额|合计|应付现金/.test(label) ? amount(value, currency) : value
       if (display && !facts.some(f => f.label === label && f.value === display)) facts.push({ label, value: display })

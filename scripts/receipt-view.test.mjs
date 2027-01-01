@@ -2,12 +2,12 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { archivePayload } from '../src/utils/order/transport.ts'
 import { workspace } from '../src/utils/workspace.ts'
-import { controls, section, settled, source, vue } from './page-controls.mjs'
+import { controls, core, section, settled, source, vue } from './page-controls.mjs'
 
+const { readScalarText: str } = await core('api-values.ts')
 const detail = 'pages/business/modules/BusinessDetail.vue'
 const actions = 'pages/business/modules/transport/TransportActions.vue'
 const script = section('api/supabase.ts', 'export class ApiError', 'export function userMessage') +
-  section('utils/order/business.ts', 'export function str(', 'function money(') +
   section(actions, 'const uid =') +
   section(detail, 'function requestVisibility(', 'function transportDone(')
 
@@ -25,7 +25,7 @@ function mount(t, images = ['original'], patch = {}) {
     showReceiptForm, toggleReceipt, canArchiveReceipt, receiptDirty, receiptResult,
     draft, files, uploading, discardOpen, discardChanges, requestVisibility,
     confirm, archive, execute, busy: submitting, warning, ApiError`, {
-    auth, archivePayload, workspace, open, transportActions, saving: vue.ref(false),
+    auth, archivePayload, workspace, str, open, transportActions, saving: vue.ref(false),
     props: { business: 'delivery', entry: { id: 'order', raw }, receiptImages: images },
     defineExpose: exposed => { transportActions.value = exposed },
     onBeforeUnmount() {}, onMounted() {}, showMobileNotice() {}, userMessage: (_, text) => text,

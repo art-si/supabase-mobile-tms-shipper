@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isRecordId } from '@mobile-core/record-id'
 import { computed, ref, shallowRef, watch, onScopeDispose } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { showMobileNotice } from '@mobile-core/mobile-notice'
@@ -69,7 +70,7 @@ function permission(action: MasterAction) {
 }
 function readQuery(query?: Record<string, unknown>) {
   const nextKind = isMasterKind(query?.key) ? query.key : undefined
-  const nextId = typeof query?.id === 'string' && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(query.id) ? query.id : ''
+  const nextId = isRecordId(query?.id) ? query.id : ''
   const nextInvite = nextKind === 'driver' && query?.invite === '1' && !query.id
   const nextCreate = !query?.id && (query?.create === '1' || nextInvite)
   if (nextKind === kind.value && nextId === id.value && nextCreate === create.value && nextInvite === invite.value) return false

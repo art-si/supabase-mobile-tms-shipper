@@ -1,3 +1,5 @@
+import { readField as field, readScalarText as str } from '@mobile-core/api-values'
+import { isRecordId } from '@mobile-core/record-id'
 import { formatCnyAmount } from '@mobile-core/money'
 import { approvalFacts } from '../finance/approval-facts'
 import { object, rows, isReport, type Row, type BusinessQuery } from '@/api/business'
@@ -26,9 +28,7 @@ const statuses: Record<string, string> = {
   transporting: '运输中', accepted: '已接单', loading: '装货中', unloading: '待签收', pending_order: '待接单'
 }
 
-export function str(value: unknown): string {
-  return typeof value === 'string' ? value.trim() : typeof value === 'number' && Number.isFinite(value) ? String(value) : ''
-}
+export { str }
 function money(value: unknown, currency = '') {
   const raw = str(value)
   if (!raw || !Number.isFinite(Number(raw))) return ''
@@ -37,11 +37,6 @@ function money(value: unknown, currency = '') {
 function fact(label: string, value: unknown) { return { label, value: str(value) } }
 function present(items: Fact[]) { return items.filter(item => item.value) }
 function route(row: Row) { return [str(row.origin_station), str(row.destination_station)].filter(Boolean).join(' → ') }
-
-// Web AR responses mix snake_case database columns with camelCase joined fields.
-function field(row: Row, name: string) {
-  return row[name] ?? row[name.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())]
-}
 
 export function reportFacts(key: BusinessKey, r: Row, summary = false) {
   const currency = str(r.currency)
@@ -126,7 +121,7 @@ function reportLinks({ key, start, end, keyword }: BusinessQuery, row: Row) {
     related('orderProfit', label)
   } else if (key === 'orderProfit') {
     const id = str(row.order_id)
-    if (/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))
+    if (isRecordId(id))
       links.push({ target: 'orderQuery', url: '/pages/business/index?key=orderQuery&id=' + id })
     if (!/[、,，]/.test(str(row.plate))) related('vehicleProfit', str(row.plate))
     if (!/[、,，]/.test(str(row.driver))) related('productivity', str(row.driver))

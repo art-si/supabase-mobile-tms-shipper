@@ -2,16 +2,17 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import test from 'node:test'
+import { coreUrl } from './page-controls.mjs'
 
 const source = file => stripTypeScriptTypes(readFileSync(new URL('../src/' + file + '.ts', import.meta.url), 'utf8'))
 const moduleUrl = code => 'data:text/javascript;base64,' + Buffer.from(code).toString('base64')
 const workspace = moduleUrl(source('utils/workspace').replaceAll('import.meta.env', '{}'))
 const finance = moduleUrl(source('utils/finance/finance')
-  .replace(/import .* from '@\/api\/business'/, 'const object = value => value || {}')
+  .replace('@mobile-core/api-values', coreUrl('api-values.ts'))
   .replace('@/utils/workspace', workspace))
 const { cents, choices, financeActions, newDraft, newLine, validateMatch } = await import(finance)
 const { validateDraft } = await import(moduleUrl(source('utils/finance/finance-validation')
-  .replace('@mobile-core/iso-calendar-date', new URL('../src/_mobile-core/iso-calendar-date.ts', import.meta.url).href)
+  .replace('@mobile-core/iso-calendar-date', coreUrl('iso-calendar-date.ts'))
   .replace('./finance', finance)))
 
 test('customer and supplier choices separate the code without splitting names or changing other menus', () => {

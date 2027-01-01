@@ -1,3 +1,4 @@
+import { recordOrEmpty as object } from '@mobile-core/api-values'
 import { ApiError, request } from './supabase'
 import { rpc, STAFF_PAGE_SIZE } from './staff/staff'
 import { workspace, type BusinessKey } from '@/utils/workspace'
@@ -11,9 +12,7 @@ export type BusinessQuery = {
   orderFilters?: OrderFilters
 }
 export type Result = { records: Row[]; total: number; summary?: Row }
-export function object(value: unknown): Row {
-  return value && typeof value === 'object' && !Array.isArray(value) ? value as Row : {}
-}
+export { object }
 export function rows(value: unknown): Row[] {
   if (!Array.isArray(value)) throw new ApiError(502, 'INVALID_LIST')
   return value.map(item => {

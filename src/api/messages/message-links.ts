@@ -1,8 +1,9 @@
+import { isRecordId } from '@mobile-core/record-id'
 import { rpc, type StaffMessage } from '../staff/staff'
 import { isWorkspaceKey, MASTER_DATA, staffWorkspaceUrl, WORKSPACES, type WorkspaceKey } from '@/utils/workspace'
 
 function recordId(value: unknown) {
-  return typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value) ? value : ''
+  return isRecordId(value) ? value : ''
 }
 
 export function relatedWorkspace(message: StaffMessage, permits: (key: WorkspaceKey) => boolean) {

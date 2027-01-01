@@ -1,3 +1,5 @@
+import { isRecord as plain, readFieldText as read } from '@mobile-core/api-values'
+import { isRecordId } from '@mobile-core/record-id'
 import { UserFacingError } from '@mobile-core/user-facing-error'
 import { readWebDictionary, readWebDictionaryPages } from '@mobile-core/web-dictionary'
 import { useAuthStore } from '@/stores/auth'
@@ -8,14 +10,6 @@ import {
 import { ApiError, request, userMessage } from '../supabase'
 
 type Payload = Record<string, unknown>
-const isRecordId = (id: string) => /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)
-function plain(value: unknown): value is Payload {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-function read(row: Payload, key: string) {
-  const value = row[key] ?? row[key.replace(/[A-Z]/g, c => '_' + c.toLowerCase())]
-  return typeof value === 'string' || typeof value === 'number' ? String(value).trim() : ''
-}
 
 export class UnconfirmedOrder extends UserFacingError {
   constructor() { super('未能确认保存结果，请在待配载运单中核对后再操作。') }
@@ -145,7 +139,7 @@ export async function customers(session: Booking, tenant: string, side: Side, te
       longitude: address ? read(row,'longitude') : '', latitude: address ? read(row,'latitude') : '',
     })
   }
-  return { entries, next: result.records.length && offset + result.records.length < result.total ? offset + result.records.length : null }
+  return { records: entries, next: result.records.length && offset + result.records.length < result.total ? offset + result.records.length : null }
 }
 
 export async function vehicles(session: Booking, tenant: string) {

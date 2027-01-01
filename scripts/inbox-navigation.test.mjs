@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { controls, core, section, source, vue } from './page-controls.mjs'
 
+const { isRecordId } = await core('record-id.ts')
 const { createLatestRequest } = await core('latest-request.ts')
 const path = 'pages/message/index.vue'
 const script = section('stores/inbox.ts', 'export function messageKey(', 'export function isTodo(') +
@@ -28,7 +29,7 @@ function mount(t) {
   const page = controls(t, script, `
     category, pageShown, selected, detailOpen, expandedDetail, actionError,
     showList, renewCertificate, resumeReminder, pause`, {
-    auth, inbox, cursor, moreError, unreadOnly, data, createLatestRequest,
+    auth, inbox, cursor, moreError, unreadOnly, data, createLatestRequest, isRecordId,
     busy: ref(false), loadingMore: ref(false), error: ref(''),
     uni: { navigateTo: options => navigations.push(options), getWindowInfo: () => ({ windowHeight: 640 }) },
     onShow: fn => onShow.push(fn), onHide() {}, onReachBottom() {},

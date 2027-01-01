@@ -10,7 +10,8 @@ const pro = path => pathToFileURL(resolve(root, path)).href
 const index = 'scripts/mobile-core-source.mjs'
 // A standalone checkout can still pin Pro's flat source tree.
 const files = existsSync(resolve(root, index)) ? (await import(pro(index))).mobileCoreFiles() : undefined
-export const core = name => import(pro('packages/mobile-core/src/' + (files ? files.get(name) : name)))
+export const coreUrl = name => pro('packages/mobile-core/src/' + (files ? files.get(name) : name))
+export const core = name => import(coreUrl(name))
 export const vue = createRequire(pro('package.json'))('vue')
 
 export function source(path) {

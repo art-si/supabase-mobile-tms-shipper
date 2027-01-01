@@ -2,7 +2,7 @@ import { sha256 } from '@noble/hashes/sha2.js'
 import { bytesToHex } from '@noble/hashes/utils.js'
 import { photoFormat, type MobileFile } from '@mobile-core/mobile-file-picker'
 import { localIsoCalendarDate } from '@mobile-core/iso-calendar-date'
-import { createRecordId } from '@mobile-core/record-id'
+import { createRecordId, isRecordId } from '@mobile-core/record-id'
 import { read } from './business'
 import { ApiError, request, SUPABASE_KEY, SUPABASE_URL } from './supabase'
 
@@ -81,7 +81,7 @@ export async function certificatePreview(token: string, tenant: string, path: st
 // Match Web Pro's hash, storage directory and public URL even when WeChat transports via a proxy.
 export async function uploadAttachment(token: string, uid: string, tenant: string, file: MobileFile,
   imagesOnly: boolean, current: () => boolean) {
-  if (!/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(tenant)) invalid('请先选择单据所属企业。')
+  if (!isRecordId(tenant)) invalid('请先选择单据所属企业。')
   if (!file.size || file.size > fileLimit || !file.name.trim() || file.name.length > 200 || /[\\/\u0000-\u001f]/.test(file.name)) {
     invalid('请检查文件名，并选择 20 MB 以内的非空文件。')
   }

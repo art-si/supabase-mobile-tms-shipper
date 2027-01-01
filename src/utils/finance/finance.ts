@@ -1,4 +1,5 @@
-import { object, type Row } from '@/api/business'
+import { readField as field, recordOrEmpty as object } from '@mobile-core/api-values'
+import type { Row } from '@/api/business'
 import { workspace } from '@/utils/workspace'
 
 export type FinanceKey = 'paymentRequest' | 'payment' | 'payable' | 'receipt' | 'refund' | 'receivable'
@@ -12,10 +13,7 @@ export function isFinance(key: unknown): key is FinanceKey {
 export function isAr(key: FinanceKey) { return key === 'receipt' || key === 'refund' || key === 'receivable' }
 export function isPayment(key: FinanceKey) { return key === 'paymentRequest' || key === 'payment' }
 
-// Direct REST returns both SQL column names and joined camelCase fields.
-export function field(row: Row, key: string) {
-  return row[key] ?? row[key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase())]
-}
+export { field }
 export function value(row: Row, key: string) {
   const v = field(row, key)
   return typeof v === 'string' || typeof v === 'number' ? String(v).trim() : ''

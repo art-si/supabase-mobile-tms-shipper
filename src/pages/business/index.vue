@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isRecordId } from '@mobile-core/record-id'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
 // #ifndef H5
@@ -7,7 +8,7 @@ import { onReachBottom } from '@dcloudio/uni-app'
 import { usePullDownRefresh } from '@mobile-core/pull-down-refresh'
 import { useOffsetList } from '@mobile-core/offset-list'
 import { localIsoCalendarDate, isIsoCalendarDate } from '@mobile-core/iso-calendar-date'
-import { watchMobilePageQuery } from '@mobile-core/watchMobilePageQuery'
+import { readPageQueryText, watchMobilePageQuery } from '@mobile-core/watchMobilePageQuery'
 import MobileWorkspace from '@mobile-core/components/MobileWorkspace.vue'
 import MobileTopBar from '@mobile-core/components/MobileTopBar.vue'
 import { workspaceBackAction } from '@mobile-core/application-navigation'
@@ -133,26 +134,18 @@ function selectQueue(value: Queue) {
   restart()
 }
 watch(() => auth.session?.user.id, () => { selected.value = undefined; reset() }, { flush: 'sync' })
-function initialKeyword(value: unknown, fromLocation: boolean) {
-  if (typeof value !== 'string') return ''
-  // uni-app 的 H5 onLoad 已解码，hash 查询仍保留 navigateTo 传入的一层编码。
-  // #ifdef H5
-  if (!fromLocation) return value.trim()
-  // #endif
-  try { return decodeURIComponent(value).trim() } catch { return value.trim() }
-}
 function readKey(query?: Record<string, unknown>, fromLocation = false) {
   const value = query?.demo ? undefined : query?.key
   const nextKey = isBusinessKey(value) && value !== 'driverSettlement' ? value : undefined
   const rawId = query?.id
   const nextId = (nextKey === 'approval' || nextKey === 'contract' || nextKey === 'orderQuery' || nextKey === 'delivery') && typeof rawId === 'string' &&
-    /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(rawId) ? rawId : ''
+    isRecordId(rawId) ? rawId : ''
   const tab = nextKey === 'approval' && (query?.tab === 'initiated' || query?.tab === 'handled') ? query.tab : 'pending'
   approvalRoot.value = nextKey === 'approval' && query?.root === '1' && auth.staff
   const filtered = !!nextKey && isReport(nextKey)
   const from = filtered && isIsoCalendarDate(query?.start) ? query.start : ''
   const to = filtered && isIsoCalendarDate(query?.end) ? query.end : ''
-  const searchText = filtered || nextKey === 'exceptions' ? initialKeyword(query?.keyword, fromLocation) : ''
+  const searchText = filtered || nextKey === 'exceptions' ? readPageQueryText(query?.keyword, fromLocation) : ''
   const signature = JSON.stringify([nextKey, nextId, tab, approvalRoot.value, from, to, searchText])
   if (signature === routeSignature) return false
   routeSignature = signature
