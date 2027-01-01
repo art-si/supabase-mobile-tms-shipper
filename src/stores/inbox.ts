@@ -27,6 +27,24 @@ export function messagePreview(item: InboxMessage) {
   return item.content.slice(item.title.length).replace(/^[\s，,。:：·—-]+/, '')
 }
 
+// The customer feed contains one current update per order. Keep the timestamp in
+// messageKey for marking a particular update read, not for retaining older rows.
+function rowKey(item: InboxMessage) {
+  return 'order' in item ? item.id : messageKey(item)
+}
+
+// Both feeds arrive newest first. An older page must not replace a newer row or
+// undo a read that has already completed on this device.
+function uniqueMessages(items: InboxMessage[]) {
+  const seen = new Set<string>()
+  return items.filter(item => {
+    const key = rowKey(item)
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
 export const useInboxStore = defineStore('shipper-inbox', () => {
   const { auth, readMessage, shipmentOwner } = useShipper()
   const owner = computed(() => shipmentOwner.value ? (auth.staff ? 'staff:' : 'shipper:') + shipmentOwner.value : '')
@@ -85,28 +103,27 @@ export const useInboxStore = defineStore('shipper-inbox', () => {
       do { before = revision; page = await snapshot(after) } while (id === version && before !== revision)
       if (id !== version) return
       unread.value = page.unread
+      const current = data.value || []
+      let rows: InboxMessage[] = page.items
       if (after) {
-        const known = new Set(data.value?.map(messageKey))
-        data.value = [...(data.value || []), ...page.items.filter(row => !known.has(messageKey(row)))]
+        rows = current.concat(rows)
         expanded = true
         cursor.value = page.nextCursor
       } else {
         // Keep older pages only when the new first page still joins them.
         // An entirely new page needs its own cursor so nothing is skipped.
-        const current = data.value || []
         const last = page.items[page.items.length - 1]
         const boundary = !reset && expanded && page.nextCursor && last
           ? current.findIndex(item => messageKey(item) === messageKey(last)) : -1
         if (boundary >= 0 && boundary + 1 < current.length) {
-          const seen = new Set(page.items.map(messageKey))
-          data.value = [...page.items, ...current.slice(boundary + 1).filter(row => !seen.has(messageKey(row)))]
+          rows = rows.concat(current.slice(boundary + 1))
         } else {
-          data.value = page.items
           cursor.value = page.nextCursor
           expanded = false
           moreError.value = ''
         }
       }
+      data.value = uniqueMessages(rows)
       loadedAt = Date.now()
     } catch (cause) {
       if (id !== version) return
@@ -148,7 +165,9 @@ export const useInboxStore = defineStore('shipper-inbox', () => {
     if (ownerAtStart !== account) return
     revision++
     const key = messageKey(item)
-    const old = data.value?.find(row => messageKey(row) === key)
+    const target = rowKey(item)
+    const old = data.value?.find(row => rowKey(row) === target)
+    if (old && messageKey(old) !== key) return
     if (!old || isUnread(old)) unread.value = Math.max(0, unread.value - 1)
     if (data.value && old) data.value = unreadOnly.value ? data.value.filter(row => messageKey(row) !== key)
       : data.value.map(row => messageKey(row) === key ? { ...row, isRead: true } : row)

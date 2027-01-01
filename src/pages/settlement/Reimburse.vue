@@ -104,17 +104,29 @@ const detail = usePageResource(async () => {
 }, '无法读取该报销单，请核对单据状态或权限。')
 const funds = usePageResource(() => auth.authenticated(token => paymentAccounts(token, tenant.value)), '资金账户加载失败，请重试。')
 const current = detail.data
+function refreshFunds() {
+  const record = current.value
+  const scope = tenant.value
+  return funds.refresh(() => !!record && current.value === record && tenant.value === scope &&
+    action.value === 'Pay' && !locked.value && !confirm.value)
+}
 const details = computed(() => {
   const list = current.value?.items
   if (!Array.isArray(list)) return []
   return list.map(item => {
     const row = object(item)
-    return [str(row.cost_no_snapshot), str(row.expense_item_name_snapshot), str(row.waybill_no_snapshot),
-      decimal(cents(row.amount_snapshot)) && formatCnyAmount(str(row.amount_snapshot))].filter(Boolean).join(' · ')
+    const amount = decimal(cents(row.amount_snapshot))
+    return {
+      title: str(row.expense_item_name_snapshot) || '费用明细',
+      cost: str(row.cost_no_snapshot),
+      waybill: str(row.waybill_no_snapshot),
+      amount: amount ? formatCnyAmount(amount) : '',
+    }
   })
 })
 const evidence = computed(() => Array.isArray(current.value?.basis_urls) ? current.value.basis_urls.map(str).filter(Boolean) : [])
 const action = computed(() => converting.value ? 'Convert' : current.value ? reimbursementAction(current.value, auth.staffButtons) : '')
+const missingFunds = computed(() => action.value === 'Pay' && !funds.data.value?.length)
 const label = computed(() => action.value === 'Convert' ? '生成报销单' : action.value === 'Pay' ? '登记付款' : '提交审批')
 const recipient = computed(() => {
   const row = current.value || {}
@@ -160,7 +172,7 @@ function validate() {
   return ''
 }
 function ask() {
-  if (locked.value) return
+  if (locked.value || missingFunds.value) return
   failure.value = validate()
   confirm.value = !failure.value
 }
@@ -227,7 +239,10 @@ async function save() {
                 <RecordPicker v-model="selected" :scope="{ source: 'convert', tenant }" label="运单费用" multiple :disabled="locked || driver.busy.value" />
               </MobileField>
               <text v-if="!selected.length" class="shipper-copy">可合并同一运单下已审核、未结算的费用。</text>
-              <text v-for="item in selected" :key="item.id" class="shipper-copy">{{ item.name }}　{{ formatCnyAmount(item.amount) }}</text>
+              <view v-for="item in selected" :key="item.id" class="mobile-row mobile-row--static mobile-row--stack-amount">
+                <text class="mobile-row__body mobile-row__label">{{ item.name }}</text>
+                <text class="mobile-amount">{{ formatCnyAmount(item.amount) }}</text>
+              </view>
               <text v-if="selected.length" class="mobile-row__label">报销合计　{{ formatCnyAmount(total) }}</text>
             </view>
           </MobileGlassCard>
@@ -260,7 +275,14 @@ async function save() {
               <template v-else>
                 <text class="mobile-row__label">{{ statusNames[str(current.status)] || '处理中' }}</text>
                 <text v-if="recipient" class="shipper-copy">收款人　{{ recipient }}</text>
-                <text v-for="(line, i) in details" :key="i" class="shipper-copy">{{ line }}</text>
+                <view v-for="(line, i) in details" :key="i">
+                  <view class="mobile-row mobile-row--static mobile-row--stack-amount">
+                    <text class="mobile-row__body mobile-row__label">{{ line.title }}</text>
+                    <text v-if="line.amount" class="mobile-amount">{{ line.amount }}</text>
+                  </view>
+                  <text v-if="line.cost" class="shipper-copy">费用单号　{{ line.cost }}</text>
+                  <text v-if="line.waybill" class="shipper-copy">运单号　{{ line.waybill }}</text>
+                </view>
                 <BusinessAttachments v-if="evidence.length" :model-value="evidence" :tenant-id="tenant" readonly />
                 <text v-if="decimal(cents(current.remaining_amount))" class="mobile-row__label">待付余额　{{ formatCnyAmount(str(current.remaining_amount)) }}</text>
                 <text v-if="!action" class="shipper-copy">当前单据状态或权限下没有可执行的操作。</text>
@@ -271,8 +293,13 @@ async function save() {
             <view class="shipper-stack">
               <MobileLoadError v-if="funds.error.value" title="读取失败" :message="funds.error.value" inline @retry="funds.load" />
               <MobileField v-else field="fund" label="付款账户" required>
-                <MobileSelect v-model="form.fund" field="fund" label="付款账户" :options="funds.data.value || []" placeholder="选择资金账户"
-                  empty-label="没有可用的本位币资金账户。" :disabled="locked || funds.busy.value" />
+                <text v-if="funds.busy.value" class="shipper-copy" role="status">正在读取资金账户…</text>
+                <MobileSelect v-else-if="funds.data.value?.length" v-model="form.fund" field="fund" label="付款账户" :options="funds.data.value"
+                  placeholder="选择资金账户" :reload-options="refreshFunds" :disabled="locked" />
+                <view v-else class="shipper-stack">
+                  <text class="shipper-copy" role="status">没有可用的本位币资金账户，请联系财务。</text>
+                  <MobileAction block variant="link" :disabled="locked" @click="funds.load">刷新付款账户</MobileAction>
+                </view>
               </MobileField>
               <MobileField v-model="form.amount" field="amount" label="实际付款金额（元）" inputmode="decimal" placeholder="0.00"
                 required :disabled="locked" :adjust-position="adjustPosition" @keyboard="fieldKeyboard($event, 'amount')" />
@@ -293,7 +320,7 @@ async function save() {
           </view>
         </MobileGlassCard>
         <text v-if="failure" class="shipper-error" role="alert">{{ failure }}</text>
-        <MobileAction v-if="action" block tone="primary" :loading="saving" :disabled="locked || driver.busy.value || funds.busy.value" @click="ask">{{ label }}</MobileAction>
+        <MobileAction v-if="action" block tone="primary" :loading="saving" :disabled="locked || driver.busy.value || funds.busy.value || missingFunds" @click="ask">{{ label }}</MobileAction>
         <view v-if="keyboardInset" :style="{ height: keyboardInset + 'px' }" aria-hidden="true" />
       </template>
     </view>

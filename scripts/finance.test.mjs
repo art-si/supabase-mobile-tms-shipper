@@ -10,7 +10,7 @@ const workspace = moduleUrl(source('utils/workspace').replaceAll('import.meta.en
 const finance = moduleUrl(source('utils/finance/finance')
   .replace('@mobile-core/api-values', coreUrl('api-values.ts'))
   .replace('@/utils/workspace', workspace))
-const { cents, choices, financeActions, newDraft, newLine, validateMatch } = await import(finance)
+const { cents, choices, financeActions, missingRequiredFunds, newDraft, newLine, receiptAccounts, validateMatch } = await import(finance)
 const { validateDraft } = await import(moduleUrl(source('utils/finance/finance-validation')
   .replace('@mobile-core/iso-calendar-date', coreUrl('iso-calendar-date.ts'))
   .replace('./finance', finance)))
@@ -24,6 +24,38 @@ test('customer and supplier choices separate the code without splitting names or
     { id: '3', name: '自营' }, { id: '4', name: '分部' }
   ])
   assert.deepEqual(choices(rows.slice(0, 1)), [{ id: '1', name: name + ' · KH-000123' }])
+})
+
+test('receipts require a matching account and preserve the account code outside the name', () => {
+  const draft = newDraft('2026-12-01')
+  const options = { fund: [{ id: 'bank', name: '结算账户', currency_code: 'USD', code: 'B-01' }] }
+  const route = { key: 'receipt', action: 'create' }
+  assert.equal(missingRequiredFunds(route, options, draft, ''), true)
+  draft.currency = 'USD'
+  assert.equal(missingRequiredFunds(route, options, draft, ''), false)
+  assert.deepEqual(receiptAccounts(options, 'USD'), [{ id: 'bank', name: '结算账户', secondaryLabel: 'B-01' }])
+  assert.equal(missingRequiredFunds({ key: 'refund', action: 'create' }, {}, draft, ''), false)
+  assert.equal(missingRequiredFunds({ key: 'receipt', action: 'confirm' }, {}, draft, ''), false)
+})
+
+test('only payment lines requiring a fund block saving when no account is available', () => {
+  const route = { key: 'payment', action: 'accounts' }
+  const draft = newDraft('2026-12-01')
+  const options = {
+    payable: [], bank: [], purpose: [],
+    method: ['bank', 'cash', 'bill', 'virtual'].map(category => ({ id: category, category })),
+    fund: [{ id: 'bank', name: '银行', category: 'bank', currency_code: 'CNY', account_set_id: 'A' }],
+  }
+  draft.lines[0].method = 'bank'
+  assert.equal(missingRequiredFunds(route, options, draft, 'B'), true)
+  assert.equal(missingRequiredFunds(route, options, draft, 'A'), false)
+  draft.lines.push({ ...newLine(), method: 'cash' })
+  assert.equal(missingRequiredFunds(route, options, draft, 'A'), true)
+  assert.equal(missingRequiredFunds({ key: 'paymentRequest', action: 'create' }, options, draft, 'A'), false)
+  for (const method of ['bill', 'virtual']) {
+    draft.lines[1].method = method
+    assert.equal(missingRequiredFunds(route, options, draft, 'A'), false)
+  }
 })
 
 test('money stays in cents, rejects hidden, exponent, sign and fractional-cent values', () => {

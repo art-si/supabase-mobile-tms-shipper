@@ -109,10 +109,10 @@ function preview(raw: string) {
     <MobileSectionHeading :title="label + '　' + (readonly ? modelValue.length + ' 份' : modelValue.length + ' / ' + limit)" />
     <view v-if="modelValue.length" class="mobile-group">
       <view v-for="(url, i) in modelValue" :key="url" class="mobile-row mobile-row--static">
-        <MobileAction class="mobile-row__body file-preview" :aria-label="'查看' + nameOf(url, i)" @click="preview(url)">
+        <MobileAction class="file-preview" :aria-label="'查看' + nameOf(url, i)" @click="preview(url)">
           <image v-if="isPhoto(url) && attachmentPreview(url)" :src="attachmentPreview(url)" class="file-thumb" mode="aspectFill" />
           <MobileIcon v-else name="document" size="20px" tone="accent" />
-          <text class="file-name">{{ nameOf(url, i) }}</text>
+          <text class="mobile-row__label file-name">{{ nameOf(url, i) }}</text>
         </MobileAction>
         <MobileAction v-if="!readonly" variant="link" :aria-label="'移除' + nameOf(url, i)" :disabled="disabled || pending"
           @click="removal = url; removing = true">
@@ -141,7 +141,7 @@ function preview(raw: string) {
 </template>
 
 <style scoped>
-.file-preview { display:flex; align-items:center; justify-content:flex-start; gap:var(--mobile-space-3); min-height:44px; text-align:left; }
+.file-preview { display:flex; flex:1; min-width:0; flex-direction:row; align-items:center; justify-content:flex-start; min-height:44px; text-align:left; }
 .file-thumb { width:40px; height:40px; flex-shrink:0; border-radius:8px; }
-.file-name { min-width:0; overflow-wrap:anywhere; white-space:normal; }
+.file-name { flex:1; min-width:0; margin-left:10px; white-space:normal; overflow-wrap:anywhere; text-align:left; }
 </style>

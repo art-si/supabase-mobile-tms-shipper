@@ -34,3 +34,22 @@ test('the staff inbox retains its count and hit target without a second glass ba
   assert.match(bar, /\.staff-inbox\s*\{[^}]*min-width:\s*44px;[^}]*min-height:\s*44px;/)
   assert.match(bar, /<MobileGlassBadge counter :label="inbox\.unread > 99 \? '99\+' : String\(inbox\.unread\)"/)
 })
+
+test('attachments keep the shared filename size and a gap before long names on native rows', () => {
+  const attachments = source('components/business/records/BusinessAttachments/index.vue')
+  assert.match(attachments, /class="mobile-row__label file-name"/)
+  assert.match(attachments, /\.file-preview\s*\{[^}]*flex-direction:row;[^}]*min-height:44px;/)
+  assert.match(attachments, /\.file-name\s*\{[^}]*flex:1;[^}]*min-width:0;[^}]*margin-left:10px;[^}]*overflow-wrap:anywhere;/)
+  assert.match(attachments, /variant="link" :aria-label="'移除' \+ nameOf\(url, i\)"/)
+})
+
+test('driver exclusion remains a destructive confirmation with an unframed label', () => {
+  const actions = source('pages/business/modules/transport/TransportActions.vue')
+  const trigger = actions.match(/<MobileAction\b[^>]+@click="block"[^>]*>/)?.[0]
+  assert.match(trigger, /tone="danger"/)
+  assert.match(trigger, /variant="link"/)
+  assert.doesNotMatch(trigger, /glass-material/)
+  assert.match(trigger, /:disabled="locked" :loading="submitting"/)
+  assert.match(actions, /perform\('Add','列入黑名单'[^]*?\},true\)/)
+  assert.match(actions, /:destructive="dangerous" root-portal @confirm="execute"/)
+})

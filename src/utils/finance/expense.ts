@@ -1,5 +1,5 @@
 export type Expense = 'travel' | 'loan' | 'reimbursement' | 'repayment'
-export interface Choice { id: string; name: string }
+export interface Choice { id: string; name: string; secondaryLabel?: string }
 export interface Loan extends Choice {
   available: number
   items: (Choice & { maximum: number })[]

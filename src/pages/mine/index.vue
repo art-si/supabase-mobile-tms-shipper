@@ -44,7 +44,7 @@ watch([() => auth.session?.user?.id, () => auth.staff], () => {
   if (activePage && auth.session) void load()
 }, { flush: 'pre' })
 const accountName = computed(() => maskedAccount(data.value?.displayName?.trim() || (auth.staff ? '运输业务员' : '货主账号')))
-const { photo: accountPhoto, rejectPhoto } = useAccountPhoto(
+const { photo: accountPhoto, rejectPhoto, refreshPhoto } = useAccountPhoto(
   () => data.value,
   () => auth.session?.user,
   () => auth.authenticated(fetchAccountUser, { retryUnauthorized: false }),
@@ -73,7 +73,12 @@ const groups = computed(() => {
 function refresh() { if (auth.guard()) return load() }
 onShow(() => { activePage = true; refresh() })
 onHide(() => { activePage = false })
-usePullDownRefresh(refresh, () => !busy.value && !logoutOpen.value)
+usePullDownRefresh(async () => {
+  const owner = auth.session?.user?.id
+  if (!owner || !auth.guard()) return
+  await load()
+  if (activePage && auth.session?.user?.id === owner) await refreshPhoto()
+}, () => !busy.value && !logoutOpen.value)
 
 function settings() { uni.navigateTo({ url: '/pages/settings/index' }) }
 

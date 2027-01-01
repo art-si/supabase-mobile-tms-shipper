@@ -111,6 +111,24 @@ export function newDraft(today: string) {
 }
 export type Draft = ReturnType<typeof newDraft>
 
+export function receiptAccounts(data: Choices, currency: string) {
+  return choices(data.fund.filter(row => value(row, 'currency_code') === currency), 'secondary')
+}
+
+export function requiresFund(key: FinanceKey, category: string) {
+  return key === 'payment' && category !== 'bill' && category !== 'virtual'
+}
+
+export function missingRequiredFunds(route: FinanceRoute, data: Choices, draft: Draft, book: string) {
+  if (route.action !== 'create' && route.action !== 'accounts') return false
+  if (route.key === 'receipt') return !receiptAccounts(data, draft.currency).length
+  if (route.key !== 'payment') return false
+  return draft.lines.some(line => {
+    const { category, funds } = lineOptions(data, line, draft.currency, book)
+    return !!category && requiresFund(route.key, category) && !choices(funds).length
+  })
+}
+
 export function lineOptions(data: Choices, line: Line, currency: string, book = '') {
   const sources = data.payable.filter(row => value(row, 'currency_code') === currency && cents(row.amount) > 0)
   const source = option(sources, line.source)

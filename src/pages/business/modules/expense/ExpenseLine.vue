@@ -15,14 +15,23 @@ defineOptions({ options: { styleIsolation: 'apply-shared' } })
 const props = defineProps<{
   kind: Expense; modes: Mode[]; items: Choice[]; applicants: Choice[]; projects: Choice[]
   applicant: string; saving: boolean; adjustPosition: boolean
+  reloadApplicants: () => Promise<void>
+  reloadItems: () => Promise<void>
+  reloadProjects: () => Promise<void>
 }>()
 const emit = defineEmits<{ keyboard: [height: number, field: string] }>()
 const line = defineModel<Line>({ required: true })
 const itemLabel = computed(() => props.kind === 'repayment' ? '原借款明细' : '费用项目')
 const memberLabel = computed(() => props.kind === 'loan' ? '借款人' : '报销人')
-const travelers = computed(() => props.applicants.concat(line.value.travelers
-  .filter(id => !props.applicants.some(person => person.id === id))
-  .map(id => ({ id, name: '原出差人' }))))
+const travelers = computed(() => {
+  // The multi-select searches its flat labels, including the organization.
+  const people = props.applicants.map(({ id, name, secondaryLabel }) => ({
+    id, name: secondaryLabel ? name + ' · ' + secondaryLabel : name
+  }))
+  return people.concat(line.value.travelers
+    .filter(id => !props.applicants.some(person => person.id === id))
+    .map(id => ({ id, name: '原出差人' })))
+})
 const primaryModes = computed(() => props.modes.filter(mode => !mode.disabled || mode.id === line.value.modes[0]))
 const transfers = computed({
   get: () => line.value.modes.slice(1),
@@ -47,6 +56,7 @@ watch([() => line.value.amount, () => line.value.taxRate], () => {
   <view class="shipper-stack">
     <MobileField field="item" :label="itemLabel" required>
       <MobileSelect v-model="line.item" field="item" :label="itemLabel" :options="items" :placeholder="'选择' + itemLabel"
+        :reload-options="kind === 'repayment' ? undefined : reloadItems"
         :empty-label="kind === 'repayment' ? '请先选择关联借款。' : '暂无可用费用项目，请联系财务。'" :disabled="saving" />
     </MobileField>
     <MobileField v-model="line.amount" field="amount" :label="kind === 'reimbursement' ? '含税金额（元）' : '金额（元）'" inputmode="decimal"
@@ -85,6 +95,7 @@ watch([() => line.value.amount, () => line.value.taxRate], () => {
       :title="expanded ? '收起补充信息' : kind === 'travel' ? '项目、同行人和备注' : kind === 'loan' ? '项目、借款人和用途' : '项目、报销人和备注'">
       <MobileField field="project" label="分摊项目">
         <MobileSelect v-model="line.project" field="project" label="分摊项目" :options="projects" :disabled="saving"
+          :reload-options="projects.length ? reloadProjects : undefined"
           placeholder="选择项目" empty-label="暂无可选项目" />
       </MobileField>
       <template v-if="kind === 'travel'">
@@ -92,13 +103,14 @@ watch([() => line.value.amount, () => line.value.taxRate], () => {
           <MobileMultiSelect v-model="transfers" field="other-mode" label="换乘交通工具" :options="extraModes" :disabled="saving || !line.modes[0]" />
         </MobileField>
         <MobileField v-if="travelers.length > 1 || line.travelers.length" field="traveler" label="出差人" hint="未指定时使用申请人">
-          <MobileMultiSelect v-model="line.travelers" field="traveler" label="出差人" :options="travelers" :disabled="saving" />
+          <MobileMultiSelect v-model="line.travelers" field="traveler" label="出差人" :options="travelers"
+            :reload-options="reloadApplicants" :disabled="saving" />
         </MobileField>
         <text v-else class="shipper-copy">出差人同申请人</text>
       </template>
       <MobileField v-else field="employee" :label="memberLabel">
         <MobileSelect v-model="line.employee" field="employee" :label="memberLabel" :options="applicants"
-          placeholder="同申请人" :disabled="saving" />
+          placeholder="同申请人" :reload-options="reloadApplicants" :disabled="saving" />
       </MobileField>
       <MobileField v-model="line.note" field="line-note" :label="kind === 'loan' ? '借款用途' : '明细备注'"
         :placeholder="kind === 'loan' ? '默认同单据事由' : '选填'" :disabled="saving" :adjust-position="adjustPosition" :maxlength="300"

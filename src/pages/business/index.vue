@@ -202,7 +202,7 @@ onHide(() => {
 onUnload(stop)
 usePullDownRefresh(() => refresh(true), () => !busy.value && !selected.value && !searching.value)
 // #ifndef H5
-onReachBottom(() => { if (!selected.value) void append(true) })
+onReachBottom(() => { if (!selected.value && !dateError.value && !searching.value) void append(true) })
 // #endif
 const createLabel = computed(() => {
   const k = key.value
@@ -266,6 +266,7 @@ function afterAction() {
           <MobileDateField v-model="end" field="period-end" label="结束日期" :clearable="false" no-bottom-space />
         </view>
       </view>
+      <text v-if="dateError" class="shipper-error" role="alert">{{ dateError }}</text>
       <view v-if="createLabel" class="mobile-group-section">
         <MobileAction block tone="primary" leading-icon="add" :label="createLabel" @click="createTransport" />
       </view>
@@ -285,11 +286,10 @@ function afterAction() {
         <MobileSearch v-model="draft" name="business-search" :label="placeholder" :placeholder="placeholder" live liquid @search="search" />
       </view>
       <OrderQueryFilters v-if="key === 'orderQuery' && auth.permits(key)" :filters="orderFilters" @apply="filterOrders" />
-      <text v-if="dateError" class="shipper-copy" role="alert">{{ dateError }}</text>
-      <MobileEmptyState v-else-if="overview?.denied" icon="lock" title="账号暂无此项权限" description="请联系管理员开通业务权限。" />
-      <MobilePageSkeleton v-else-if="searching || (!records.length && (busy || error))" :error="error" @retry="restart" />
-      <template v-else>
-        <MobileLoadError v-if="error" inline title="刷新未完成" :message="error" @retry="restart" />
+      <MobileEmptyState v-if="!dateError && overview?.denied" icon="lock" title="账号暂无此项权限" description="请联系管理员开通业务权限。" />
+      <MobilePageSkeleton v-else-if="!dateError && (searching || (!records.length && (busy || error)))" :error="error" @retry="restart" />
+      <template v-else-if="!dateError">
+        <MobileLoadError v-if="error" inline title="刷新未完成" :message="error" @retry="refresh(true)" />
         <MobileSectionHeading :title="report ? '区间汇总' : '查询结果'" :description="overview ? '更新于 ' + overview.time : ''"
           :action-label="busy ? '刷新中…' : '刷新'" @action="refresh(true)" />
         <view v-if="overview?.facts.length" class="mobile-group mobile-group-section business-summary">
@@ -302,8 +302,13 @@ function afterAction() {
             <!-- #endif -->
             <view class="mobile-row__body">
               <text class="mobile-row__label business-title" translate="no">{{ row.title }}</text>
-              <text v-for="item in row.facts.slice(0, 2)" :key="item.label" class="mobile-row__detail business-title"
-                :class="{ 'business-sum': item.value.startsWith('¥') || item.value.startsWith('-¥') }">{{ item.label }}　{{ item.value }}</text>
+              <template v-for="item in row.facts.slice(0, 2)" :key="item.label">
+                <view v-if="item.value.startsWith('¥') || item.value.startsWith('-¥')" class="business-amount">
+                  <text class="mobile-row__detail">{{ item.label }}　</text>
+                  <text class="mobile-row__detail business-sum">{{ item.value }}</text>
+                </view>
+                <text v-else class="mobile-row__detail business-title">{{ item.label }}　{{ item.value }}</text>
+              </template>
             </view>
             <MobileStatusTag v-if="row.badge" tone="gray" hide-dot :label="row.badge" />
             <MobileIcon name="chevron" size="14px" class="mobile-row__chevron" />
@@ -331,5 +336,6 @@ function afterAction() {
 .business-summary { --mobile-metric-stroke: 0px; --mobile-metric-grid-background: transparent; }
 /* #endif */
 .business-title { overflow-wrap: anywhere; }
+.business-amount { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; }
 .business-sum { color:var(--mobile-workspace-accent); font-weight:600; font-variant-numeric:tabular-nums; }
 </style>

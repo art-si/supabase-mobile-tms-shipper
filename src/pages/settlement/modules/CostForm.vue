@@ -10,6 +10,7 @@ import MobileSelect from '@mobile-core/components/MobileSelect.vue'
 import MobileDateField from '@mobile-core/components/MobileDateField.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
+import MobileLoadingStatus from '@mobile-core/components/MobileLoadingStatus.vue'
 import BusinessAttachments from '@/components/business/records/BusinessAttachments/index.vue'
 import { usePageResource } from '@/composables/useShipper'
 import { useAuthStore } from '@/stores/auth'
@@ -22,7 +23,10 @@ import { access, cents, costLine, decimal, type Line, type Option } from '@/util
 import RecordPicker from '@/components/business/records/RecordPicker/index.vue'
 
 defineOptions({ options: { styleIsolation: 'apply-shared' } })
-const props = defineProps<{ classes: Choice[]; channels: Choice[]; items: { id: string; name: string }[]; tenant: string; original: Row; failure: string; disabled: boolean; saving: boolean }>()
+const props = defineProps<{
+  classes: Choice[]; channels: Choice[]; items: { id: string; name: string }[]; reloadItems: () => Promise<void>
+  tenant: string; original: Row; failure: string; disabled: boolean; saving: boolean
+}>()
 const emit = defineEmits<{ dirty: []; busy: [value: boolean]; submit: [name: string, payload: Row] }>()
 const auth = useAuthStore()
 const { adjustPosition, fieldKeyboard, keyboardInset } = usePageFieldKeyboard(() => !props.disabled)
@@ -55,9 +59,16 @@ const legs = usePageResource(async () => {
   return rows(result).map(item => ({ id: str(item.id) || 'main', name: str(item.name) }))
 }, '暂时无法加载费用归属。')
 const cards = usePageResource(async () => {
-  const result = await auth.authenticated(token => rpc(token, 'tms_list_waybill_fuel_card_options_secure', { p_waybill_id: waybill.value.id }))
+  const id = waybill.value?.id
+  if (!id || form.channel !== '油卡' || !editPayee) return []
+  const result = await auth.authenticated(token => rpc(token, 'tms_list_waybill_fuel_card_options_secure', { p_waybill_id: id }))
   return rows(result).map(item => ({ id: str(item.id), name: [str(item.plateNo), str(item.cardNo)].filter(Boolean).join(' · ') }))
+    .filter(item => item.id && item.name)
 }, '暂时无法加载油卡。')
+function reloadCards() {
+  const id = waybill.value?.id
+  return cards.refresh(() => !!id && waybill.value?.id === id && form.channel === '油卡' && !props.disabled && editPayee)
+}
 const driver = usePageResource(async () => {
   const waybillId = waybill.value.id
   const row = object(await auth.authenticated(token => rpc(token, 'fms_get_waybill_driver_default_account_secure', {
@@ -160,7 +171,7 @@ function save() {
       </view>
       <MobileField :field="'item-' + i" label="费用项目" required>
         <MobileSelect v-model="line.item" :field="'item-' + i" label="费用项目" :options="items" :disabled="disabled"
-          placeholder="选择费用项目" empty-label="没有可选项目，请联系财务。" search-placeholder="搜索名称或编码" />
+          :reload-options="reloadItems" placeholder="选择费用项目" empty-label="没有可选项目，请联系财务。" search-placeholder="搜索名称或编码" />
       </MobileField>
       <MobileField v-if="editMoney" v-model="line.amount" :field="'amount-' + i" label="金额（元）" inputmode="decimal" placeholder="0.00"
         required :disabled="disabled" :adjust-position="adjustPosition" @keyboard="fieldKeyboard($event, 'amount-' + i)" />
@@ -191,9 +202,16 @@ function save() {
         <MobileField field="channel" label="支付渠道">
           <MobileSelect v-model="form.channel" field="channel" label="支付渠道" :options="channels" placeholder="选填" :disabled="disabled" />
         </MobileField>
-        <MobileLoadError v-if="cards.error.value" title="油卡加载失败" :message="cards.error.value" inline @retry="cards.load" />
         <MobileField v-if="form.channel === '油卡'" field="fuel" label="运单油卡" required>
-          <MobileSelect v-model="form.fuel" field="fuel" label="运单油卡" :options="cards.data.value || []" placeholder="选择油卡" :disabled="disabled" />
+          <text v-if="!waybill" class="shipper-copy">请先选择关联运单。</text>
+          <MobileLoadError v-else-if="cards.error.value" title="油卡加载失败" :message="cards.error.value" inline @retry="cards.load" />
+          <MobileLoadingStatus v-else-if="cards.busy.value" label="正在读取油卡…" />
+          <MobileSelect v-else-if="cards.data.value?.length" v-model="form.fuel" field="fuel" label="运单油卡"
+            :options="cards.data.value" :reload-options="reloadCards" placeholder="选择油卡" :disabled="disabled" />
+          <view v-else class="shipper-stack">
+            <text class="shipper-copy" role="status">该运单没有可用油卡，请核对运单或选择其他支付渠道。</text>
+            <MobileAction block variant="link" :disabled="disabled" @click="cards.load">刷新油卡</MobileAction>
+          </view>
         </MobileField>
         <MobileField field="payeeType" label="收款对象">
           <MobileSelect v-model="form.payeeType" field="payeeType" label="收款对象" :options="sources" placeholder="选择收款对象"

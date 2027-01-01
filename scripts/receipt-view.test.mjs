@@ -28,7 +28,8 @@ function mount(t, images = ['original'], patch = {}) {
     auth, archivePayload, workspace, str, open, transportActions, saving: vue.ref(false),
     props: { business: 'delivery', entry: { id: 'order', raw }, receiptImages: images },
     defineExpose: exposed => { transportActions.value = exposed },
-    onBeforeUnmount() {}, onMounted() {}, showMobileNotice() {}, userMessage: (_, text) => text,
+    onBeforeUnmount: dispose => { effect.unmount = dispose },
+    onMounted() {}, showMobileNotice() {}, userMessage: (_, text) => text,
     emit: (...args) => events.push(args),
     // Observe the UI's outgoing intent only. No session or network requests.
     rpc: (_, name, params) => {
@@ -87,16 +88,68 @@ test('discarding a preview switch restores amount and same-count replacements, c
   assert.deepEqual(page.events, [['keyboard', 0]])
 })
 
-test('sheet dismiss and system back share the same guarded close, including a new receipt', t => {
+test('sheet dismiss and system back share the same guarded close, including a new receipt', async t => {
   assert.match(source(detail), /@update:model-value="requestVisibility"/)
   const page = mount(t, [])
   page.files.value = ['new']
   page.requestVisibility(false)
   assert.equal(page.open.value, true)
+  await Promise.resolve()
   assert.equal(page.discardOpen.value, true)
   assert.deepEqual(page.events, [])
   page.discardOpen.value = false
   page.discardChanges()
+  assert.deepEqual(page.events.at(-1), ['close'])
+})
+
+test('the same Back cannot cancel the discard prompt for a cleared zero amount', async t => {
+  const page = mount(t, ['original'], { signed_cod_amount: 0 })
+  page.toggleReceipt()
+  assert.equal(page.draft.value.amount, '0')
+  page.draft.value.amount = ''
+  page.requestVisibility(false)
+  page.requestVisibility(false)
+  // The already-mounted dialog also receives this Back synchronously.
+  assert.equal(page.discardOpen.value, false)
+  await Promise.resolve()
+  assert.equal(page.discardOpen.value, true)
+  page.discardOpen.value = false
+  assert.equal(page.draft.value.amount, '')
+  page.toggleReceipt()
+  assert.equal(page.discardOpen.value, true)
+  page.discardOpen.value = false
+  page.discardChanges()
+  assert.equal(page.draft.value.amount, '0')
+  assert.deepEqual(page.events, [['keyboard', 0]])
+})
+
+test('a pending discard cannot outlive the owner, permission, component or idle state', async t => {
+  for (const interrupt of [
+    page => page.effect.unmount(),
+    page => { page.auth.session.user.id = 'other' },
+    page => { page.auth.staffButtons = [] },
+    page => { page.uploading.value = true }
+  ]) {
+    const page = mount(t, [])
+    page.files.value = ['new']
+    page.requestVisibility(false)
+    interrupt(page)
+    await Promise.resolve()
+    assert.equal(page.discardOpen.value, false)
+    assert.ok(!page.events.some(([event]) => event === 'close' || event === 'done'))
+  }
+})
+
+test('a hidden draft after permission loss does not trap the sheet behind a discard dialog', async t => {
+  const page = mount(t, [])
+  page.files.value = ['new']
+  page.requestVisibility(false)
+  await Promise.resolve()
+  assert.equal(page.discardOpen.value, true)
+  page.auth.staffButtons = []
+  await vue.nextTick()
+  assert.equal(page.discardOpen.value, false)
+  page.requestVisibility(false)
   assert.deepEqual(page.events.at(-1), ['close'])
 })
 

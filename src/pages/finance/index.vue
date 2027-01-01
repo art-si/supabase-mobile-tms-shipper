@@ -21,7 +21,7 @@ import { usePageResource } from '@/composables/useShipper'
 import { ApiError, userMessage } from '@/api/supabase'
 import { object, rows } from '@/api/business'
 import { cashRequest, checkArMatch, currentDocument, draftRequest, execute, financeOptions, financeTenant, matchesFor, matchRequest, receiptFunds } from '@/api/finance/finance'
-import { cents, compatible, field, financeActions, initial, isAr, isFinance, isPayment, lineOptions,
+import { cents, compatible, field, financeActions, initial, isAr, isFinance, isPayment, lineOptions, missingRequiredFunds,
   money, newDraft, newLine, option, refundable, validateMatch, value, type Allocation, type Choices, type FinanceKey, type FinanceRoute, type Matches } from '@/utils/finance/finance'
 import { testPaymentRecord, testPaymentReference } from '@/utils/finance/expense'
 import { validateDraft } from '@/utils/finance/finance-validation'
@@ -179,7 +179,7 @@ const { data, load, error, reset } = usePageResource(async () => {
 
 // A picker refresh must not reinitialise the draft or silently change a selected payment account.
 let refreshVersion = 0
-provide('reloadFinanceOptions', async () => {
+async function reloadFinanceOptions() {
   const current = data.value
   if (!current || locked.value || open.value) return
   const version = ++refreshVersion
@@ -198,7 +198,22 @@ provide('reloadFinanceOptions', async () => {
   } else {
     data.value = { ...current, matches: fresh.matches }
   }
-})
+}
+provide('reloadFinanceOptions', reloadFinanceOptions)
+const refreshingMatches = ref(false)
+const matchError = ref('')
+async function refreshMatches() {
+  if (!data.value?.matches || refreshingMatches.value || locked.value || open.value) return
+  refreshingMatches.value = true
+  matchError.value = ''
+  try {
+    await reloadFinanceOptions()
+  } catch (cause) {
+    matchError.value = userMessage(cause, '核销记录未更新，请重试或返回列表核对。')
+  } finally {
+    refreshingMatches.value = false
+  }
+}
 
 const source = computed(() => data.value?.matches?.source.find(row => row.id === allocation.value.source))
 const targets = computed(() => {
@@ -277,8 +292,10 @@ function validate() {
   if (!current.actual) return '单据无可处理金额，请返回列表核对。'
   return ''
 }
+const missingFunds = computed(() => !!data.value && !!task.value &&
+  missingRequiredFunds(task.value, data.value.viewOptions, draft.value, data.value.book))
 function prepare() {
-  if (locked.value || open.value) return
+  if (locked.value || open.value || missingFunds.value) return
   failure.value = validate()
   if (failure.value) return
   if (creating.value || accountOnly.value) void submit()
@@ -354,7 +371,8 @@ async function submit() {
         <MobileGlassCard v-if="!creating">
           <view class="shipper-stack">
             <text class="mobile-row__label finance-number">{{ data.number }}</text>
-            <text class="shipper-copy">{{ data.party }}　{{ data.date }}</text>
+            <text v-if="data.party" class="shipper-copy finance-number">{{ data.party }}</text>
+            <text v-if="data.date" class="shipper-copy">{{ data.date }}</text>
             <text v-if="!matching" class="finance-amount mobile-amount">{{ amount }}</text>
             <template v-if="!accountOnly">
               <text v-for="(item, i) in data.summary" :key="i" class="shipper-copy finance-number">{{ item }}</text>
@@ -364,7 +382,13 @@ async function submit() {
         <MobileGlassCard v-if="creating && task.key === 'refund'">
           <view class="shipper-stack">
             <RecordPicker v-model="original" label="原收款单" :scope="{ source: 'receipt', tenant: data.tenant }" :disabled="locked" />
-            <text v-if="original.length" class="shipper-copy finance-number">{{ original[0].detail }}</text>
+            <template v-if="original.length">
+              <text v-if="original[0].detail" class="shipper-copy finance-number">{{ original[0].detail }}</text>
+              <view class="finance-balance">
+                <text v-if="original[0].date" class="shipper-copy">{{ original[0].date }}</text>
+                <text class="mobile-amount">{{ original[0].amountLabel }}</text>
+              </view>
+            </template>
             <MobileDateField v-model="draft.date" field="refund-date" label="退款日期" required :clearable="false" :disabled="locked" />
             <MobileField v-model="draft.lines[0].amount" field="refund-amount" label="退款金额" inputmode="decimal" placeholder="0.00"
               :maxlength="15" required :disabled="locked || !original.length" :adjust-position="adjustPosition" @keyboard="fieldKeyboard($event, 'refund-amount')" />
@@ -375,7 +399,12 @@ async function submit() {
         <FinanceDraft v-else-if="creating || accountOnly" v-model="draft" :task="task" :data="data.viewOptions"
           :disabled="locked" :book="data.book" :account-labels="data.summary" />
         <template v-if="data.matches">
-          <MobileEmptyState v-if="!canMatch" icon="document" title="暂无可核销的记录" description="请检查单据状态、余额、对应的资金单据和核销方案。" />
+          <MobileEmptyState v-if="!canMatch" icon="document" title="暂无可核销的记录"
+            :description="matchError || '请检查单据状态、余额、对应的资金单据和核销方案。'" show-actions>
+            <MobileAction variant="link" :disabled="locked || refreshingMatches" @click="refreshMatches">
+              {{ refreshingMatches ? '正在刷新…' : '刷新核销记录' }}
+            </MobileAction>
+          </MobileEmptyState>
           <MobileGlassCard v-else>
             <view class="shipper-stack">
               <FinanceChoice v-model="allocation.source" field="source" label="本单可核销记录" :options="data.matches.source" :disabled="locked" required />
@@ -399,7 +428,7 @@ async function submit() {
           </view>
           <text class="shipper-copy">{{ note }}</text>
           <text v-if="failure" class="shipper-error" role="alert">{{ failure }}</text>
-          <MobileAction tone="primary" block :disabled="locked" :loading="saving" @click="prepare">{{ submitLabel }}</MobileAction>
+          <MobileAction tone="primary" block :disabled="locked || missingFunds" :loading="saving" @click="prepare">{{ submitLabel }}</MobileAction>
         </template>
         <view v-if="keyboardInset" :style="{ height: keyboardInset + 'px' }" aria-hidden="true" />
       </template>
@@ -413,5 +442,6 @@ async function submit() {
 
 <style scoped>
 .finance-number { overflow-wrap: anywhere; }
+.finance-balance { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
 .finance-amount { font-size: 1.625rem; line-height: 1.3; overflow-wrap: anywhere; }
 </style>

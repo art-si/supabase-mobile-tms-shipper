@@ -6,7 +6,7 @@ import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileField from '@mobile-core/components/MobileField.vue'
 import MobileDateField from '@mobile-core/components/MobileDateField.vue'
 import FinanceChoice from './FinanceChoice.vue'
-import { cents, choices, field, initial, isAr, isPayment, lineOptions, money, newLine, option, value,
+import { cents, choices, field, initial, isAr, isPayment, lineOptions, money, newLine, option, receiptAccounts, requiresFund, value,
   type Choices, type Draft, type FinanceRoute, type Line } from '@/utils/finance/finance'
 
 defineOptions({ options: { styleIsolation: 'apply-shared' } })
@@ -20,14 +20,21 @@ const receivable = computed(() => isAr(kind.value))
 const bill = computed(() => kind.value === 'receivable' || kind.value === 'payable')
 const parties = computed(() => choices(props.data.party, 'secondary'))
 const standard = computed(() => kind.value === 'payable' && !!field(option(props.data.type, draft.value.type) || {}, 'standard_purchase'))
-const funds = computed(() => choices(props.data.fund.filter(row => value(row, 'currency_code') === draft.value.currency)))
+const funds = computed(() => kind.value === 'receipt' ? receiptAccounts(props.data, draft.value.currency) : [])
 const paymentMenus = computed(() => !payment.value ? [] : draft.value.lines.map(line => {
   const { sources, source, funds, banks, purposes, category } = lineOptions(props.data, line, draft.value.currency, props.book)
   return {
-    sources: sources.map(r => ({ id: value(r, 'id'), name: value(r, 'code') + ' · ' + value(r, 'name') + ' · ' + money(cents(r.amount), draft.value.currency) })),
-    banks: banks.map(r => ({ id: value(r, 'id'), name: [value(r, 'account_name'), value(r, 'bank_name'), '尾号 ' + value(r, 'bank_account').slice(-4)].join(' · ') })),
-    funds: choices(funds), purposes: choices(purposes), cash: category === 'cash',
-    needsFund: kind.value === 'payment' && !['bill', 'virtual'].includes(category),
+    sources: sources.map(r => ({ id: value(r, 'id'), name: [value(r, 'code'), value(r, 'name')].filter(Boolean).join(' · '),
+      secondaryLabel: money(cents(r.amount), draft.value.currency) })),
+    banks: banks.map(r => {
+      const owner = value(r, 'account_name')
+      const bank = value(r, 'bank_name')
+      const tail = value(r, 'bank_account').slice(-4)
+      return { id: value(r, 'id'), name: owner || bank || '收款银行',
+        secondaryLabel: [owner && bank, tail && '尾号 ' + tail].filter(Boolean).join(' · ') }
+    }),
+    funds: choices(funds, 'secondary'), purposes: choices(purposes), cash: category === 'cash',
+    needsFund: requiresFund(kind.value, category),
     maximum: source ? '可用 ' + money(cents(source.amount), draft.value.currency) : ''
   }
 }))
@@ -68,7 +75,7 @@ function add() {
     <view class="shipper-stack">
       <FinanceChoice v-if="kind !== 'receipt'" v-model="draft.type" field="document-type" label="单据类型" :options="choices(data.type)" required :disabled="disabled" />
       <FinanceChoice v-if="!payment" v-model="draft.party" field="party" :label="receivable ? '结算客户' : '结算供应商'" :options="parties" search-placeholder="搜索名称或编码" required :disabled="disabled" />
-      <FinanceChoice v-model="draft.organization" field="organization" label="结算组织" :options="choices(data.organization)" required :disabled="disabled" />
+      <FinanceChoice v-model="draft.organization" field="organization" label="结算组织" :options="choices(data.organization, 'secondary')" required :disabled="disabled" />
       <MobileDateField v-model="draft.date" field="date" label="业务日期" required :clearable="false" :disabled="disabled" />
       <FinanceChoice :model-value="draft.currency" field="currency" label="币种" :options="choices(data.currency)" required :disabled="disabled" @update:model-value="changeCurrency" />
       <FinanceChoice v-if="receivable" v-model="draft.method" field="method" label="结算方式" :options="choices(data.method)" required :disabled="disabled" />
@@ -115,7 +122,7 @@ function add() {
       </template>
       <template v-if="!accountOnly">
         <template v-if="kind === 'payable'">
-          <FinanceChoice :model-value="line.material" :field="'material-' + index" label="物料" :options="choices(data.material)"
+          <FinanceChoice :model-value="line.material" :field="'material-' + index" label="物料" :options="choices(data.material, 'secondary')"
             :required="standard" :disabled="disabled" @update:model-value="changeMaterial(line, $event)" />
           <FinanceChoice v-model="line.unit" :field="'unit-' + index" label="库存单位" :options="choices(data.unit)" required :disabled="disabled || !!line.material" />
           <MobileField v-model="line.quantity" :field="'quantity-' + index" label="数量" inputmode="decimal" :maxlength="17"
@@ -124,7 +131,7 @@ function add() {
         <MobileField v-model="line.description" :field="'description-' + index" :label="bill ? '物料或服务说明' : '明细备注'"
           :placeholder="bill ? '填写物料或服务内容' : '选填'" :maxlength="300" :required="bill" :disabled="disabled || !!line.material"
           :adjust-position="adjustPosition" @keyboard="fieldKeyboard($event, 'description-' + index)" />
-        <FinanceChoice v-if="data.project.length" v-model="line.project" :field="'project-' + index" label="归属项目" :options="choices(data.project)" :disabled="disabled" />
+        <FinanceChoice v-if="data.project.length" v-model="line.project" :field="'project-' + index" label="归属项目" :options="choices(data.project, 'secondary')" :disabled="disabled" />
         <FinanceChoice v-if="kind === 'payable'" v-model="line.tax" :field="'tax-' + index" label="税率" :options="choices(data.tax)" required :disabled="disabled" />
         <MobileField v-if="kind === 'receivable'" v-model="line.tax" :field="'tax-' + index" label="税率（%）" inputmode="decimal" placeholder="填写百分比" :maxlength="8"
           required :disabled="disabled" :adjust-position="adjustPosition" @keyboard="fieldKeyboard($event, 'tax-' + index)" />

@@ -44,11 +44,12 @@ export function reportFacts(key: BusinessKey, r: Row, summary = false) {
   const reconciled = (value: unknown) => value === null ? '待核算' : amount(value)
   if (key === 'tracking') {
     const mixed = Number(r.currency_count) > 1
-    const balance = (value: unknown) => mixed ? '多币种，不合计' : amount(value, currency)
+    const balance = (value: unknown) => mixed ? '' : amount(value, currency)
     return present([
+      fact('金额汇总', mixed ? '多币种，不合计' : ''),
       fact('未核销余额', balance(r.amount)), fact('逾期金额', balance(r.overdue_amount)),
       fact('最长逾期天数', r.oldest_days), fact('应收单数', r.count),
-      fact('客户', r.customer), fact('币种', currency), fact('应收金额', balance(r.total_amount)),
+      fact('客户', r.customer), fact('币种', mixed ? '' : currency), fact('应收金额', balance(r.total_amount)),
       fact('开票金额', balance(r.invoiced_amount)), fact('净回款', balance(r.received_amount)),
       fact('其他核销', balance(r.other_applied_amount)), fact('到期日', r.due_date), fact('逾期天数', r.days),
       fact('收款条件', r.payment_term),

@@ -1,5 +1,5 @@
 import { isIsoCalendarDate } from '@mobile-core/iso-calendar-date'
-import { cents, field, isAr, isPayment, lineOptions, option, value, type Choices, type Draft, type FinanceRoute } from './finance'
+import { cents, field, isAr, isPayment, lineOptions, option, requiresFund, value, type Choices, type Draft, type FinanceRoute } from './finance'
 
 export function validateDraft(route: FinanceRoute, draft: Draft, options: Choices, currentBook = '') {
   const { key, action } = route
@@ -45,7 +45,7 @@ export function validateDraft(route: FinanceRoute, draft: Draft, options: Choice
       const virtual = category === 'bill' || category === 'virtual'
       if (virtual && cents(draft.fee)) return '票据或虚拟结算不能登记手续费。'
       const account = option(funds, line.fund)
-      if (!account && (line.fund || (key === 'payment' && !virtual))) return prefix + '请选择匹配当前币种和结算方式的付款账户。'
+      if (!account && (line.fund || requiresFund(key, category))) return prefix + '请选择匹配当前币种和结算方式的付款账户。'
       const book = value(account || {}, 'account_set_id')
       if (book) books.add(book)
       if (books.size > 1) return '明细分属不同账套，请分开制单。'

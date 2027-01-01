@@ -28,13 +28,16 @@ export function option(source: Source, row: Row): Option {
   let id = row.id
   let name: unknown
   let detail = ''
+  let date = ''
   let amount: unknown
   switch (source) {
     case 'receipt':
       name = value(row, 'document_no') || value(row, 'receipt_no')
-      detail = joined(field(row, 'customer_name'), field(row, 'business_date'),
-        '可退 ' + money(cents(field(row, 'refundable_amount')), value(row, 'currency_code')))
-      return { id: str(id), name: str(name), detail, amount: '', row }
+      return {
+        id: str(id), name: str(name) || '未编号', detail: value(row, 'customer_name'),
+        date: value(row, 'business_date'), amount: '',
+        amountLabel: '可退 ' + money(cents(field(row, 'refundable_amount')), value(row, 'currency_code')), row
+      }
     case 'customer':
       name = row.customer_name
       detail = str(row.customer_code)
@@ -57,7 +60,8 @@ export function option(source: Source, row: Row): Option {
       break
     case 'cost':
       name = row.waybill_no
-      detail = joined(row.payee_name, row.occurred_on, row.origin_city, row.destination_city)
+      detail = joined(row.payee_name, row.origin_city, row.destination_city)
+      date = str(row.occurred_on)
       amount = row.cost_amount
       break
     case 'waybill':
@@ -66,16 +70,18 @@ export function option(source: Source, row: Row): Option {
       break
     case 'convert':
       name = row.cost_no
-      detail = joined(row.waybill_no_snapshot, object(row.expense_item).item_name, row.occurred_on)
+      detail = joined(row.waybill_no_snapshot, object(row.expense_item).item_name)
+      date = str(row.occurred_on)
       amount = row.amount
       break
     case 'reimburse':
       name = row.reimbursement_no
-      detail = joined(row.payee_name, row.planned_payment_date)
+      detail = str(row.payee_name)
+      date = str(row.planned_payment_date)
       amount = row.remaining_amount
       break
   }
-  return { id: str(id), name: str(name) || '未编号', detail, amount: decimal(cents(amount)), row }
+  return { id: str(id), name: str(name) || '未编号', detail, date, amount: decimal(cents(amount)), row }
 }
 
 export type Scope = { source: Source; tenant: string; start?: string; end?: string; party?: string; direction?: string }
@@ -116,12 +122,6 @@ export async function choices(token: string, scope: Scope, keyword: string, offs
     .map(row => option(source, row)).filter(item => item.id)
   const next = offset + records.length
   return { items, next, more: records.length > 0 && next < Number(result.total) }
-}
-
-export async function expenseItems(token: string, tenant: string) {
-  const records = await read(token, 'tms_expense_item', { select: 'id,item_code,item_name', tenant_id: 'eq.' + tenant,
-    is_enabled: 'eq.true', is_selectable: 'eq.true', order: 'sort,item_code', limit: 1000 })
-  return records.map(r => ({ id: str(r.id), name: joined(r.item_name, r.item_code) }))
 }
 
 export async function paymentAccounts(token: string, tenant: string) {

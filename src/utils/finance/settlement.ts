@@ -3,7 +3,7 @@ import { livePaymentRecord, testPaymentRecord, testPaymentReference } from './ex
 
 export type Kind = 'customerSettlement' | 'carrierSettlement' | 'invoice' | 'expenses'
 export type Source = 'customer' | 'carrier' | 'order' | 'cost' | 'statement' | 'waybill' | 'reimburse' | 'convert' | 'receipt'
-export interface Option { id: string; name: string; detail: string; amount: string; row: Row }
+export interface Option { id: string; name: string; detail: string; date?: string; amount: string; amountLabel?: string; row: Row }
 export interface Line {
   uid: number; item: string; amount: string; classification: string; date: string
   quantity: string; price: string; remark: string; number: string

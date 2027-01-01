@@ -104,5 +104,17 @@ export function usePageResource<T>(fetch: () => Promise<T>, fallback: string) {
       if (isCurrent()) busy.value = false
     }
   }
-  return { data, busy, error, load, reset }
+  // Pulling a picker must keep its rows and draft mounted. The picker owns the
+  // refresh indicator and retry. A reset or a new selection retires the request.
+  async function refresh(allowed: () => boolean) {
+    if (busy.value || data.value === null || !allowed()) return
+    const isCurrent = requests.start()
+    try {
+      const next = await fetch()
+      if (isCurrent() && allowed()) data.value = next
+    } catch (cause) {
+      if (isCurrent() && allowed()) throw cause
+    }
+  }
+  return { data, busy, error, load, reset, refresh }
 }

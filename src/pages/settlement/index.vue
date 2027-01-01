@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onUnload } from '@dcloudio/uni-app'
 import { isIsoCalendarDate, localIsoCalendarDate } from '@mobile-core/iso-calendar-date'
 import { formatCnyAmount } from '@mobile-core/money'
 import { usePageFieldKeyboard } from '@mobile-core/form-focus'
@@ -19,7 +19,8 @@ import { activeChoice, defaultChoice, dictionaryOptions, type Choice } from '@/a
 import { rpc } from '@/api/staff/staff'
 import { ApiError } from '@/api/supabase'
 import { object, rows, type Row } from '@/api/business'
-import { expenseItems, option, settlementRecord, writeSettlement } from '@/api/finance/settlement'
+import { option, settlementRecord, writeSettlement } from '@/api/finance/settlement'
+import { expenseItems } from '@/api/finance/expense'
 import { str } from '@/utils/order/business'
 import { access, cents, decimal, invoiceError, isSettlement, taxAmount, type Option } from '@/utils/finance/settlement'
 import RecordPicker from '@/components/business/records/RecordPicker/index.vue'
@@ -27,7 +28,7 @@ import CostForm from './modules/CostForm.vue'
 import { useSettlement } from '../../composables/useSettlement'
 
 const { auth, kind, tenant, themeName, theme, locked, dirty, saving, uploading, failure,
-  leaveOpen, confirmBack, settleLeave, check, commit } = useSettlement()
+  leaveOpen, confirmBack, settleLeave, permitted, check, commit } = useSettlement()
 const { adjustPosition, fieldKeyboard, keyboardInset } = usePageFieldKeyboard(() => !!tenant.value)
 const today = localIsoCalendarDate(Date.now())
 const id = ref('')
@@ -68,7 +69,7 @@ const { data, error, load } = usePageResource(async () => {
   const target = kind.value
   const result = await auth.authenticated(async token => {
     if (target === 'expenses') {
-      const items = await expenseItems(token, scope)
+      const items = await expenseItems(token, scope, target)
       if (id.value) {
         const existing = await settlementRecord(token, 'expenses', id.value)
         if (!['draft', 'rejected'].includes(str(existing.audit_status)) || existing.settlement_status !== 'unsettled'
@@ -118,6 +119,20 @@ const { data, error, load } = usePageResource(async () => {
   tenant.value = scope
   return { items: result }
 }, '暂时无法读取制单资料，请核对权限和单据状态。')
+
+let itemRequest = 0
+onUnload(() => { itemRequest++ })
+async function reloadItems() {
+  const page = data.value
+  if (!page || kind.value !== 'expenses' || locked.value) return
+  const request = ++itemRequest
+  const scope = await check(right.value)
+  if (request !== itemRequest || !scope || tenant.value !== scope) return
+  const items = await auth.authenticated(token => expenseItems(token, scope, 'expenses'))
+  if (request !== itemRequest || locked.value || data.value !== page || tenant.value !== scope) return
+  if (!permitted(right.value)) throw new ApiError(403, '')
+  data.value = { ...page, items }
+}
 
 onLoad(query => {
   if (!auth.guard()) return
@@ -235,7 +250,7 @@ function save() {
     <MobileTopBar :title="title" show-back capsule="always" guard-system-back :confirm-back="confirmBack" />
     <view class="shipper-content" role="main">
       <MobilePageSkeleton v-if="!data || !tenant" :error="error" @retry="load" />
-      <CostForm v-else-if="kind === 'expenses'" :classes="classes" :channels="channels" :tenant="tenant" :items="data.items" :original="original" :disabled="locked"
+      <CostForm v-else-if="kind === 'expenses'" :classes="classes" :channels="channels" :tenant="tenant" :items="data.items" :reload-items="reloadItems" :original="original" :disabled="locked"
         :failure="failure" :saving="saving" @dirty="dirty = true" @busy="uploading = $event" @submit="submit" />
       <template v-else>
         <MobileGlassCard>
@@ -285,7 +300,10 @@ function save() {
               <MobileField v-if="invoice" v-model="amounts[item.id]" :field="'allocation-' + item.id" :label="item.name"
                 inputmode="decimal" :hint="'关联金额上限 ' + formatCnyAmount(item.amount)" required :disabled="locked"
                 :adjust-position="adjustPosition" @keyboard="fieldKeyboard($event, 'allocation-' + item.id)" />
-              <text v-else class="shipper-copy">{{ item.name }}　{{ item.amount ? formatCnyAmount(item.amount) : '金额不可见' }}</text>
+              <view v-else class="mobile-row mobile-row--static mobile-row--stack-amount">
+                <text class="mobile-row__body mobile-row__label">{{ item.name }}</text>
+                <text class="mobile-amount">{{ item.amount ? formatCnyAmount(item.amount) : '金额不可见' }}</text>
+              </view>
               <MobileAction v-if="invoice" variant="link" :aria-label="'取消关联' + item.name" :disabled="locked"
                 @click="removeLink(i)">取消关联</MobileAction>
             </template>

@@ -128,7 +128,7 @@ void load()
       <text v-if="selected.length > 12 && auth.permits('dispatch')" class="shipper-copy">一次最多批量配载 12 张运输单。</text>
       <text v-if="auth.permits('merge') && mergeError" class="shipper-copy" role="status">{{ mergeError }}</text>
     </view>
-    <MobileLoadError v-if="error && records.length" inline title="刷新未完成" :message="error" @retry="load()" />
+    <MobileLoadError v-if="error && records.length" inline title="刷新未完成" :message="error" @retry="load(true)" />
     <MobilePageSkeleton v-if="!records.length && (busy || error)" compact label="正在加载运单…" :error="error" @retry="load()" />
     <template v-else-if="records.length">
       <MobileAction v-for="row in records" :key="row.id" variant="card" class="card shipper-card shipper-stack dispatch-row"

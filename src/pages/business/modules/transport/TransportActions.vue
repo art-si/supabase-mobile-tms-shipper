@@ -87,6 +87,7 @@ const current = () => active && uid && uid === auth.session?.user.id && auth.per
 const receiptEditing = ref(false)
 const discardOpen = ref(false)
 let closeAfterDiscard = false
+let closePending = false
 const receiptResult = ref<'ready' | 'unknown' | 'saved'>('ready')
 // A filtered preview is safe to view, but must never replace the full list on the server.
 const incompleteReceipt = computed(() => key === 'delivery' && (!Array.isArray(raw.receipt_image_urls) ||
@@ -109,11 +110,22 @@ function leaveReceipt(close: boolean) {
   if (receiptDisabled.value || receiptResult.value === 'saved') return
   if (receiptResult.value === 'unknown') return emit('done')
   closeAfterDiscard = close
-  if (receiptDirty.value) discardOpen.value = true
+  if (showReceiptForm.value && receiptDirty.value) discardOpen.value = true
   else if (close) emit('close')
   else discardChanges()
 }
-function requestClose() { leaveReceipt(true) }
+async function requestClose() {
+  if (!active || closePending || receiptDisabled.value) return
+  if (showReceiptForm.value && receiptDirty.value) {
+    // Vapor dispatches the same Back to the drawer and its mounted dialog.
+    // Let that dispatch finish before the dialog can consume Back as Cancel.
+    closePending = true
+    await Promise.resolve()
+    closePending = false
+    if (!current() || !showReceiptForm.value || !receiptDirty.value) return
+  }
+  leaveReceipt(true)
+}
 defineExpose({ requestClose })
 function toggleReceipt() {
   if (receiptDisabled.value || !canArchiveReceipt.value) return
@@ -126,6 +138,8 @@ watch(canArchiveReceipt, allowed => {
   // Revoking permission unmounts the attachment picker before its final busy event.
   uploading.value = false
   confirm.value = false
+  discardOpen.value = false
+  closeAfterDiscard = false
   submit = undefined
   emit('keyboard', 0)
 })
@@ -330,7 +344,7 @@ function saveAppointment() {
         <MobileField v-model="draft.note" label="列入原因" field="block-note" required multiline :maxlength="300" :disabled="locked"
           :adjust-position="false" @keyboard="emit('keyboard',$event)" />
         <text class="shipper-copy">列入后将停用司机。解除时恢复列入前的状态。</text>
-        <MobileAction block tone="danger" glass-material="clear" :disabled="locked" :loading="submitting" @click="block">列入黑名单</MobileAction>
+        <MobileAction block tone="danger" variant="link" :disabled="locked" :loading="submitting" @click="block">列入黑名单</MobileAction>
       </template>
       <MobileAction v-else-if="entry.status === 'active' && can('Release')" block tone="primary" :disabled="locked" :loading="submitting"
         @click="perform('Release','解除黑名单','tms_release_driver_blacklist_secure',{p_id:entry.id})">解除黑名单</MobileAction>
