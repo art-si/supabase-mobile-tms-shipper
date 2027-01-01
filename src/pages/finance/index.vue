@@ -381,14 +381,16 @@ async function submit() {
         </MobileGlassCard>
         <MobileGlassCard v-if="creating && task.key === 'refund'">
           <view class="shipper-stack">
-            <RecordPicker v-model="original" label="原收款单" :scope="{ source: 'receipt', tenant: data.tenant }" :disabled="locked" />
-            <template v-if="original.length">
-              <text v-if="original[0].detail" class="shipper-copy finance-number">{{ original[0].detail }}</text>
-              <view class="finance-balance">
-                <text v-if="original[0].date" class="shipper-copy">{{ original[0].date }}</text>
-                <text class="mobile-amount">{{ original[0].amountLabel }}</text>
+            <MobileField field="refund-source" label="原收款单" required>
+              <RecordPicker v-model="original" label="原收款单" :scope="{ source: 'receipt', tenant: data.tenant }" :disabled="locked" />
+              <view v-if="original.length" class="finance-receipt">
+                <text v-if="original[0].detail" class="shipper-copy finance-number">{{ original[0].detail }}</text>
+                <view class="finance-balance">
+                  <text v-if="original[0].date" class="shipper-copy">{{ original[0].date }}</text>
+                  <text class="mobile-amount">{{ original[0].amountLabel }}</text>
+                </view>
               </view>
-            </template>
+            </MobileField>
             <MobileDateField v-model="draft.date" field="refund-date" label="退款日期" required :clearable="false" :disabled="locked" />
             <MobileField v-model="draft.lines[0].amount" field="refund-amount" label="退款金额" inputmode="decimal" placeholder="0.00"
               :maxlength="15" required :disabled="locked || !original.length" :adjust-position="adjustPosition" @keyboard="fieldKeyboard($event, 'refund-amount')" />
@@ -442,6 +444,7 @@ async function submit() {
 
 <style scoped>
 .finance-number { overflow-wrap: anywhere; }
+.finance-receipt { display: flex; flex-direction: column; margin-top: var(--mobile-space-2, 8px); }
 .finance-balance { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
 .finance-amount { font-size: 1.625rem; line-height: 1.3; overflow-wrap: anywhere; }
 </style>

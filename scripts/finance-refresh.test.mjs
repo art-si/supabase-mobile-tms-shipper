@@ -9,6 +9,25 @@ const reimburse = 'pages/settlement/Reimburse.vue'
 const cost = 'pages/settlement/modules/CostForm.vue'
 const finance = 'pages/finance/index.vue'
 
+test('refund receipt keeps its required label and does not carry an amount over to a replacement', t => {
+  const form = section(finance, '<MobileGlassCard v-if="creating && task.key === \'refund\'">', '</MobileGlassCard>')
+  const sourceField = form.match(/<MobileField field="refund-source" label="原收款单" required>([\s\S]*?)<\/MobileField>/)?.[1]
+  assert.ok(sourceField)
+  assert.match(sourceField, /<RecordPicker v-model="original"/)
+  assert.match(sourceField, /original\[0\]\.date/)
+  assert.match(sourceField, /original\[0\]\.amountLabel/)
+  assert.match(form, /<\/MobileField>\s*<MobileDateField[^>]*field="refund-date"/)
+  const draft = vue.ref({ currency: 'CNY', lines: [{ source: '', amount: '' }] })
+  const { original } = controls(t, section(finance, 'const original = ref', 'const allocation ='), 'original', {
+    draft, value: (row, key) => row[key]
+  })
+  original.value = [{ id: 'one', row: { currency_code: 'CNY' } }]
+  draft.value.lines[0].amount = '5.00'
+  original.value = [{ id: 'two', row: { currency_code: 'USD' } }]
+  assert.deepEqual(draft.value.lines[0], { source: 'two', amount: '' })
+  assert.equal(draft.value.currency, 'USD')
+})
+
 test('empty finance choices reuse inline refresh, without clearing a selection or inviting a disabled field to reload', async t => {
   const { useOptionReload } = await core('option-reload.ts')
   const component = 'pages/finance/modules/FinanceChoice.vue'

@@ -4,6 +4,7 @@ import { createLatestRequest } from '@mobile-core/latest-request'
 import { mergePageRows } from '@mobile-core/list-rows'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileBottomSheet from '@mobile-core/components/MobileBottomSheet.vue'
+import MobileEmptyState from '@mobile-core/components/MobileEmptyState.vue'
 import MobileSearch from '@mobile-core/components/MobileSearch.vue'
 import MobileSelectionMark from '@mobile-core/components/MobileSelectionMark.vue'
 import MobileLoadingStatus from '@mobile-core/components/MobileLoadingStatus.vue'
@@ -41,6 +42,12 @@ const requests = createLatestRequest()
 onScopeDispose(requests.invalidate)
 const offset = ref(0)
 const searched = ref('')
+const emptyHint = computed(() => {
+  if (searched.value) return '请更换或清空搜索关键词。'
+  if (props.scope.source === 'order') return '请返回核对客户和对账日期。'
+  if (props.scope.source === 'cost') return '请返回核对承运商和对账日期。'
+  return ''
+})
 const pending = computed(() => keyword.value.trim() !== searched.value)
 const selectionBusy = computed(() => !!props.disabled || pending.value || busy.value || moreBusy.value || !!error.value)
 const hasSelection = computed(() => !!(draft.value.length || selected.value.length))
@@ -185,7 +192,8 @@ function finish() {
       </view>
       <MobileListFooter v-if="!error && !busy && (more || moreError)" :auto-load="!manualMore" :auto-load-key="offset" :loading="moreBusy"
         :can-load-more="more" :error="moreError" @more="append" />
-      <text v-else-if="!pending && !error && !busy && !shown.length" class="shipper-copy" role="status">{{ searched ? '没有匹配记录，请更换关键词。' : '暂无可选的' + label + '。' }}</text>
+      <MobileEmptyState v-else-if="!pending && !error && !busy && !shown.length" :icon="searched ? 'search' : 'document'"
+        :title="searched ? '没有匹配的记录' : '暂无可选的' + label" :description="emptyHint" />
       <text v-else-if="!error && !busy && scope.source === 'carrier' && shown.length >= 200" class="shipper-copy">结果较多，请输入名称或编码缩小范围。</text>
     </view>
     <template #footer>
