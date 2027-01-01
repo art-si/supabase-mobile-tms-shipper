@@ -39,6 +39,42 @@ test('empty finance choices reuse inline refresh, without clearing a selection o
   assert.ok(source(component).includes(':reload-options="emptyField ? undefined : reloadOptions"'))
 })
 
+test('optional finance choices survive a refresh until the user clears an unavailable selection', t => {
+  const page = 'pages/finance/modules/FinanceDraft.vue'
+  const handlers = controls(t, section(page, 'function selectionHint(', 'function changeMaterial('),
+    'selectionHint, changeSource', {
+      draft: vue.ref({ currency: 'CNY' }), props: { data: {} },
+      lineOptions: () => ({ purposes: [] }), initial: () => '', value: () => '',
+    })
+  const fields = source(page).match(/<FinanceChoice\b[^>]*\/>/g)
+  assert.match(source('pages/finance/modules/FinanceChoice.vue'), /:clearable="!required"/)
+  for (const key of ['term', 'project', 'source', 'bank']) {
+    const path = key === 'term' ? 'draft.term' : 'line.' + key
+    const field = fields.find(tag => tag.includes('="' + path + '"'))
+    // Render the real v-if and model listener with a stand-in for the native picker.
+    const render = vue.compile(field.replace('<FinanceChoice', '<component :is="picker"'))
+    const selected = { [key]: 'old', description: 'keep' }
+    const picker = {}
+    const draw = (options, disabled = false) => render({
+      ...handlers, picker, disabled, bill: true, receivable: true, index: 0, line: selected, draft: selected,
+      projects: options, terms: options, paymentMenus: [{ banks: options, sources: options, maximum: '' }],
+    }, [])
+    assert.equal(draw([{ id: 'old' }]).props.hint, '')
+    assert.match(draw([{ id: 'new' }]).props.hint, /重选/)
+    assert.equal(draw([], true).props.disabled, true)
+    const empty = draw([])
+    assert.equal(empty.type, picker)
+    assert.match(empty.props.hint, /清除/)
+    assert.ok(!empty.props.required)
+    assert.equal(selected[key], 'old')
+    empty.props['onUpdate:modelValue']('')
+    assert.equal(selected[key], '')
+    assert.equal(selected.description, 'keep')
+    assert.equal(draw([]).type, vue.Comment)
+    assert.equal(draw([{ id: 'new' }]).type, picker)
+  }
+})
+
 test('tracking shows one mixed currency explanation while keeping counts, masked values and single currency amounts', async t => {
   const { readScalarText: str } = await core('api-values.ts')
   const { formatCnyAmount } = await core('money.ts')

@@ -22,8 +22,8 @@ import { useAuthStore } from '@/stores/auth'
 import { orderSession, bookingMessage, UnconfirmedOrder, orderOptions, vehicles } from '@/api/orders/staff-booking'
 import {
   draftOrder, initFields, sides, cargo, issues, writePayload, cargoTotals, setCustomer, stationName, choice,
-  changeAddress, addContractLines, changeContract, contractFreight, lineFreight, orderFields,
-  type OrderContract, type Options, type Vehicle, type Side,
+  changeAddress, addContractLines, changeContract, contractFreight, hasUnpricedCargo, lineFreight, orderFields,
+  type ContractLine, type Customer, type OrderContract, type Options, type Vehicle, type Side,
 } from '@/utils/order/staff-booking'
 import CustomerPicker from './modules/staff/StaffCustomerPicker.vue'
 import StaffContractPicker from './modules/staff/StaffContractPicker.vue'
@@ -47,6 +47,9 @@ const picking = ref(false)
 const contractOpen = ref(false), contractMode = ref<'contracts' | 'lines'>('contracts')
 const contractKeys = computed(() => form.lines.flatMap(row => row.source ? [row.source.id] : []))
 const contractAmount = computed(() => contractFreight(form.lines))
+const unpriced = computed(() => hasUnpricedCargo(form.lines))
+const removalOpen = ref(false)
+const removal = ref<{ kind: 'contract' } | { kind: 'customer'; customer?: Customer }>({ kind: 'contract' })
 const done = ref<{ id: string; orderNo: string }>()
 const uncertain = ref(false)
 const exitDialog = ref(false)
@@ -79,16 +82,21 @@ watch(contractAmount, (amount, previous) => {
   if (amount !== null) form.freight = amount.toFixed(2)
   else if (previous !== null) form.freight = ''
 }, { flush: 'sync' })
-function selectContract(contract: OrderContract) {
-  if (contract.customerId !== form.shipping.customer?.id) return
+function applyContract(contract: OrderContract, rows: ContractLine[]) {
+  if (!contractOpen.value || contract.customerId !== form.shipping.customer?.id) return
   changeContract(form, contract, nextCargoId)
-  contractMode.value = 'lines'
+  addContractLines(form, rows, nextCargoId)
 }
 function openContract(mode: 'contracts' | 'lines') {
   contractMode.value = mode
   contractOpen.value = true
 }
 function clearContract() {
+  if (contractKeys.value.length) {
+    removal.value = { kind: 'contract' }
+    removalOpen.value = true
+    return
+  }
   changeContract(form, null, nextCargoId)
   // #ifdef H5
   void revealControl('booking-contract')
@@ -142,11 +150,20 @@ function findCustomer(side: Side) {
   // #endif
   picking.value = true
 }
-function clearCustomer(side: Side) {
-  setCustomer(form[side])
+function chooseCustomer(side: Side, customer?: Customer) {
+  if (side === 'shipping' && form.contract && customer?.id !== form.shipping.customer?.id) {
+    removal.value = { kind: 'customer', customer }
+    removalOpen.value = true
+    return
+  }
+  setCustomer(form[side], customer)
   // #ifdef H5
-  void nextTick(() => focusCustomer(side))
+  if (!customer) void nextTick(() => focusCustomer(side))
   // #endif
+}
+function confirmRemoval() {
+  if (removal.value.kind === 'customer') setCustomer(form.shipping, removal.value.customer)
+  else changeContract(form, null, nextCargoId)
 }
 function removeCargo(index: number) {
   if (form.lines.length === 1) {
@@ -195,7 +212,7 @@ async function back() {
 }
 onBackPress(event => {
   if (event.from === 'navigateBack') return false
-  if (confirm.value || exitDialog.value || picking.value || contractOpen.value) return false
+  if (confirm.value || exitDialog.value || removalOpen.value || picking.value || contractOpen.value) return false
   void back()
   return true
 })
@@ -236,7 +253,7 @@ function viewOrders() {
             </view>
             <view v-if="form[side.key].customer" class="row selected">
               <text class="summary selected-name">{{ form[side.key].customer?.name }}</text>
-              <MobileAction variant="link" :aria-label="'清除' + side.label + '客户'" @click="clearCustomer(side.key)">清除</MobileAction>
+              <MobileAction variant="link" :aria-label="'清除' + side.label + '客户'" @click="chooseCustomer(side.key)">清除</MobileAction>
             </view>
             <MobileField :field="side.key + '-station'" :label="side.label + '站点'" :error="errors[side.key + '-station']" no-bottom-space required>
               <MobileSelect v-model="form[side.key].station" :field="side.key + '-station'" :options="options[side.key]"
@@ -257,7 +274,7 @@ function viewOrders() {
               <MobileField class="mobile-form-pair__cell" v-model="form[side.key].latitude" :field="side.key + '-latitude'" label="纬度"
                 :input-label="side.label + '地纬度'" :error="errors[side.key + '-latitude']" placeholder="−90 至 90" no-bottom-space />
             </view>
-            <text class="mobile-row__detail">司机{{ side.key === 'shipping' ? '装货' : '卸货' }}打卡需要高德地图坐标，最迟在派车前补齐。</text>
+            <text class="mobile-row__detail">高德地图坐标可在派车前补齐。现在填写时，收发两地的经纬度需填全。</text>
           </view>
         </template>
 
@@ -346,8 +363,8 @@ function viewOrders() {
             <MobileField field="payment" label="付款方式" :error="errors.payment" required>
               <MobileSelect v-model="form.fields.payment" :options="options.payment" field="payment" label="付款方式" placeholder="请选择" />
             </MobileField>
-            <MobileField v-model="form.freight" field="freight" label="运费（元）" inputmode="decimal" placeholder="0.00"
-              :hint="contractAmount !== null ? '已按合同单价及本次数量带入，可按业务核对调整。' : contractKeys.length ? '合同单价未完整提供，请核对运费。' : undefined"
+            <MobileField v-model="form.freight" field="freight" label="运费（元）" inputmode="decimal" :required="unpriced" :placeholder="unpriced ? '请填写运费' : '0.00'"
+              :hint="contractAmount !== null ? '已按合同单价及本次数量带入，可按业务核对调整。' : unpriced ? '合同单价不完整，请核对运费。免运费请填 0。' : undefined"
               :error="errors.freight" />
             <MobileField v-model="form.remark" field="remark" label="订单备注" :maxlength="500" placeholder="如装卸和交接要求" no-bottom-space />
           </view>
@@ -363,10 +380,13 @@ function viewOrders() {
     </view>
     <template #overlay>
       <CustomerPicker v-if="options" v-model="picking" :tenant="options.tenant" :side="customerSide"
-        @pick="setCustomer(form[customerSide], $event)" />
+        @pick="chooseCustomer(customerSide, $event)" />
       <StaffContractPicker v-if="options && form.shipping.customer" v-model="contractOpen" :mode="contractMode" :tenant="options.tenant"
         :customer="form.shipping.customer.id" :contract="form.contract" :used="contractKeys"
-        @select="selectContract" @add="addContractLines(form, $event, nextCargoId)" />
+        @apply="applyContract" />
+      <MobileConfirmDialog v-model="removalOpen" :title="removal.kind === 'contract' ? '清除运输合同？' : removal.customer ? '更换发货客户？' : '清除发货客户？'"
+        :message="contractKeys.length ? '将解除合同，移除合同中的 ' + contractKeys.length + ' 项货物并清空运费。手动添加的货物会保留。' : '同时解除关联的运输合同。'"
+        :confirm-text="removal.kind === 'customer' && removal.customer ? '更换' : '清除'" @confirm="confirmRemoval" />
       <MobileConfirmDialog v-model="confirm" title="确认创建运输订单？" :message="'共 ' + form.lines.length + ' 项货物，运费 ¥' + Number(form.freight).toFixed(2) + '。提交后进入待配载。'"
         :busy="saving" :destructive="false" keep-open-on-confirm confirm-text="确认开单" @confirm="save" />
       <MobileConfirmDialog v-model="exitDialog" title="离开发货开单？" message="未提交的开单信息将丢失。" confirm-text="离开" @confirm="leave" />

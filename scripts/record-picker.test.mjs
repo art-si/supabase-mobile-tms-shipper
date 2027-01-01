@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { controls, core, section, settled, vue } from './page-controls.mjs'
-import { cents, decimal } from '../src/utils/finance/settlement.ts'
+import { cents, conversionError, decimal } from '../src/utils/finance/settlement.ts'
 
 const { createLatestRequest } = await core('latest-request.ts')
 const { mergePageRows } = await core('list-rows.ts')
@@ -9,12 +9,12 @@ const script = section('components/business/records/RecordPicker/index.vue', 'co
 const row = (id, name = id) => ({ id, name })
 const full = Array.from({ length: 20 }, (_, i) => row(String(i)))
 
-function openPicker(t, read) {
+function openPicker(t, read, source = 'reimburse') {
   const calls = []
-  const props = vue.reactive({ label: '报销单', scope: { source: 'reimburse', tenant: 'A' }, multiple: true })
+  const props = vue.reactive({ label: '报销单', scope: { source, tenant: 'A' }, multiple: true })
   const picker = controls(t, script,
-    'opened, keyword, busy, moreBusy, more, manualMore, pending, offset, shown, error, moreError, search, load, append, choose', {
-      props, selected: vue.ref([]), createLatestRequest, mergePageRows,
+    'opened, keyword, busy, moreBusy, more, manualMore, pending, offset, shown, error, moreError, search, load, append, choose, finish, selected, validation, showFooter, finishLabel, hasSelection', {
+      props, selected: vue.ref([]), createLatestRequest, mergePageRows, conversionError,
       auth: { authenticated: run => run('local') },
       uni: { getWindowInfo: () => ({ windowHeight: 800 }) },
       userMessage: (_cause, fallback) => fallback,
@@ -84,6 +84,82 @@ test('uses raw offsets across filtered pages, short results and duplicate-only a
   assert.equal(picker.shown.value[0].name, 'updated')
   assert.equal(picker.shown.value[0].checked, true)
   assert.equal(picker.more.value, false)
+  picker.finish()
+  assert.equal(picker.selected.value[0].name, 'updated')
+})
+
+function cost(id, amount, waybill = 'w1') {
+  return { id, name: id, amount, row: { id, amount, tenant_id: 'A', waybill_id: waybill,
+    field_access: { costAmounts: 'read' }, audit_status: 'approved', settlement_status: 'unsettled' } }
+}
+
+test('a pending search cannot confirm stale amounts, matching costs refresh without losing other selections', async t => {
+  const initial = { items: [cost('1', '680'), cost('2', '560')], next: 2, more: false }
+  const refresh = Promise.withResolvers()
+  const picker = openPicker(t, (_, term) => term ? refresh.promise : initial, 'convert')
+  await settled(picker)
+  picker.choose('1')
+  picker.choose('2')
+  picker.keyword.value = '1'
+  picker.finish()
+  assert.equal(picker.opened.value, true)
+  const loading = picker.search('1')
+  picker.finish()
+  assert.deepEqual(picker.selected.value, [])
+  refresh.resolve({ items: [cost('1', '700')], next: 1, more: false })
+  await loading
+  assert.equal(picker.shown.value[0].checked, true)
+  picker.finish()
+  assert.deepEqual(picker.selected.value.map(item => item.row.amount), ['700', '560'])
+  assert.equal(decimal(picker.selected.value.reduce((sum, item) => sum + cents(item.amount), 0)), '1260.00')
+})
+
+test('a refreshed waybill mismatch keeps the sheet open until corrected, and cancellation leaves the form untouched', async t => {
+  let replacement = cost('2', '560')
+  const picker = openPicker(t, () => ({ items: [cost('1', '680'), replacement], next: 2, more: false }), 'convert')
+  await settled(picker)
+  picker.choose('1')
+  picker.choose('2')
+  picker.finish()
+  replacement = cost('2', '561', 'w2')
+  picker.opened.value = true
+  await settled(picker)
+  picker.finish()
+  assert.equal(picker.opened.value, true)
+  assert.match(picker.validation.value, /同一运单/)
+  picker.opened.value = false
+  assert.equal(picker.selected.value[1].amount, '560')
+  picker.opened.value = true
+  await settled(picker)
+  picker.choose('2')
+  picker.finish()
+  assert.deepEqual(picker.selected.value.map(item => item.id), ['1'])
+})
+
+test('empty pickers omit the zero-count action while existing selections can still be cleared', async t => {
+  let items = []
+  const picker = openPicker(t, () => ({ items, more: false, next: items.length }))
+  await settled(picker)
+  assert.equal(picker.showFooter.value, false)
+  picker.finish()
+  assert.equal(picker.opened.value, true)
+  items = [row('A')]
+  await picker.load()
+  assert.equal(picker.showFooter.value, true)
+  assert.equal(picker.hasSelection.value, false)
+  picker.choose('A')
+  assert.equal(picker.finishLabel.value, '确定（1）')
+  picker.finish()
+  picker.opened.value = true
+  await settled(picker)
+  picker.choose('A')
+  items = []
+  await picker.load()
+  assert.equal(picker.showFooter.value, true)
+  assert.equal(picker.finishLabel.value, '清空已选')
+  picker.finish()
+  assert.equal(picker.opened.value, false)
+  assert.deepEqual(picker.selected.value, [])
 })
 
 test('an empty range pauses both automatic triggers after five pages and allows manual continuation', async t => {

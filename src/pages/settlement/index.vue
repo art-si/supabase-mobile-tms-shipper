@@ -281,7 +281,7 @@ function save() {
           <view class="shipper-stack">
             <MobileField v-model="form.net" field="net" label="不含税金额（元）" required placeholder="0.00" inputmode="decimal"
               :disabled="locked" :adjust-position="adjustPosition" @keyboard="fieldKeyboard($event, 'net')" />
-            <MobileField v-model="form.rate" field="rate" label="税率（%）" required inputmode="decimal" :disabled="locked"
+            <MobileField v-model="form.rate" field="rate" label="税率（%）" required inputmode="decimal" placeholder="填写百分比" :disabled="locked"
               :adjust-position="adjustPosition" @keyboard="fieldKeyboard($event, 'rate')" />
             <MobileField v-model="form.tax" field="tax" label="税额（元）" required inputmode="decimal" placeholder="自动计算，可按票面修改"
               :disabled="locked" :adjust-position="adjustPosition" @keyboard="fieldKeyboard($event, 'tax')" no-bottom-space />
@@ -292,10 +292,11 @@ function save() {
         <MobileGlassCard v-if="!invoice || editAmounts">
           <view class="shipper-stack">
             <MobileField field="source" :label="sourceLabel" :required="!invoice" no-bottom-space>
-              <RecordPicker v-model="selected" :label="sourceLabel" :scope="{ source, tenant, party: party[0]?.id, direction: form.direction, start: form.start, end: form.end }"
-                multiple :disabled="locked || !party.length || !validPeriod" />
+              <text v-if="!party.length" class="shipper-copy">请先选择{{ partyLabel }}。</text>
+              <text v-else-if="!validPeriod" class="shipper-copy">请先核对对账起止日期。</text>
+              <RecordPicker v-else v-model="selected" :label="sourceLabel" :scope="{ source, tenant, party: party[0]?.id, direction: form.direction, start: form.start, end: form.end }"
+                multiple :disabled="locked" />
             </MobileField>
-            <text v-if="!party.length" class="shipper-copy">请先选择{{ partyLabel }}。</text>
             <template v-for="(item, i) in selected" :key="item.id">
               <MobileField v-if="invoice" v-model="amounts[item.id]" :field="'allocation-' + item.id" :label="item.name"
                 inputmode="decimal" :hint="'关联金额上限 ' + formatCnyAmount(item.amount)" required :disabled="locked"
@@ -325,7 +326,7 @@ function save() {
             <MobileField v-model="form.remark" field="remark" label="备注" placeholder="选填" :maxlength="500" :disabled="locked"
               :adjust-position="adjustPosition" @keyboard="fieldKeyboard($event, 'remark')" no-bottom-space />
             <BusinessAttachments v-if="invoice && accessEdit('invoiceAttachments')" v-model="urls" :tenant-id="tenant"
-              :disabled="saving" @busy="uploading = $event" />
+              :disabled="locked" @busy="uploading = $event" />
           </view>
         </MobileGlassCard>
         <text v-if="failure" class="shipper-error" role="alert">{{ failure }}</text>

@@ -42,6 +42,10 @@ onScopeDispose(requests.invalidate)
 const offset = ref(0)
 const searched = ref('')
 const pending = computed(() => keyword.value.trim() !== searched.value)
+const selectionBusy = computed(() => !!props.disabled || pending.value || busy.value || moreBusy.value || !!error.value)
+const hasSelection = computed(() => !!(draft.value.length || selected.value.length))
+const showFooter = computed(() => props.multiple && (hasSelection.value || shown.value.length > 0))
+const finishLabel = computed(() => draft.value.length ? '确定（' + draft.value.length + '）' : selected.value.length ? '清空已选' : '确定')
 const manualMore = ref(false)
 // Avoid a chain of automatic requests when a whole range is filtered out.
 const maxPagesPerLoad = 5
@@ -102,6 +106,12 @@ async function load(appendPage = false) {
       from = result.next
       if (result.more && list.length < wanted && page < maxPagesPerLoad) continue
       results.value = list
+      if (props.multiple && draft.value.length) {
+        // Refresh matched rows without removing selections on other pages or outside this search.
+        const refreshed = new Map(list.map(item => [item.id, item] as const))
+        draft.value = draft.value.map(item => refreshed.get(item.id) ?? item)
+        validation.value = selectionError(draft.value)
+      }
       more.value = result.more
       offset.value = from
       manualMore.value = result.more && list.length < wanted
@@ -113,25 +123,30 @@ async function load(appendPage = false) {
     if (current()) busy.value = moreBusy.value = false
   }
 }
+function selectionError(items: Option[]) {
+  if (items.length > 500) return '一次最多选择 500 笔。'
+  return props.scope.source === 'convert' && items.length
+    ? conversionError(items.map(item => item.row), props.scope.tenant) : ''
+}
 function choose(id: string) {
   const entry = results.value.find(r => r.id === id)
-  if (!entry || !opened.value || props.disabled || pending.value) return
+  if (!entry || !opened.value || selectionBusy.value) return
   validation.value = ''
   if (!props.multiple) {
     selected.value = [entry]
     opened.value = false
     return
   }
-  if (checked.value.has(id)) draft.value = draft.value.filter(r => r.id !== id)
-  else {
-    const next = [...draft.value, entry]
-    if (props.scope.source === 'convert') validation.value = conversionError(next.map(r => r.row), props.scope.tenant)
-    if (next.length > 500) validation.value = '一次最多选择 500 笔。'
-    if (!validation.value) draft.value = next
-  }
+  const removing = checked.value.has(id)
+  const next = removing ? draft.value.filter(r => r.id !== id) : [...draft.value, entry]
+  validation.value = selectionError(next)
+  if (removing || !validation.value) draft.value = next
 }
 function finish() {
-  if (!props.disabled) selected.value = draft.value
+  if (!opened.value || selectionBusy.value || !hasSelection.value) return
+  validation.value = selectionError(draft.value)
+  if (validation.value) return
+  selected.value = draft.value
   opened.value = false
 }
 </script>
@@ -143,7 +158,7 @@ function finish() {
   <MobilePickerTrigger v-else :id="triggerId" :label="label" :expanded="opened" :value="selected.length ? title : ''"
     :placeholder="'选择' + label" @click="opened = true" />
   <MobileBottomSheet v-model="opened" :title="'选择' + label" close-label="关闭选择" :keyboard-height="keyboard"
-    material="glass" glass-controls root-portal :trigger-id="triggerId" :initial-snap="0.75" :hide-footer="!multiple"
+    material="glass" glass-controls root-portal :trigger-id="triggerId" :initial-snap="0.75" :hide-footer="!showFooter"
     :refreshable="!moreBusy && !pending" :refreshing="busy" @refresh="load()" @reach-bottom="append(true)">
     <template #toolbar>
       <MobileSearch v-model="keyword" :name="scope.source + '-search'" :label="'搜索' + label" :placeholder="'搜索' + label"
@@ -170,12 +185,13 @@ function finish() {
       </view>
       <MobileListFooter v-if="!error && !busy && (more || moreError)" :auto-load="!manualMore" :auto-load-key="offset" :loading="moreBusy"
         :can-load-more="more" :error="moreError" @more="append" />
-      <text v-else-if="!pending && !error && !busy && !shown.length" class="shipper-copy">没有符合条件的{{ label }}，请检查筛选条件或更换关键词。</text>
+      <text v-else-if="!pending && !error && !busy && !shown.length" class="shipper-copy" role="status">{{ searched ? '没有匹配记录，请更换关键词。' : '暂无可选的' + label + '。' }}</text>
       <text v-else-if="!error && !busy && scope.source === 'carrier' && shown.length >= 200" class="shipper-copy">结果较多，请输入名称或编码缩小范围。</text>
     </view>
     <template #footer>
       <text v-if="validation" class="shipper-error" role="alert">{{ validation }}</text>
-      <MobileAction block tone="primary" :disabled="disabled" @click="finish">确定（{{ draft.length }}）</MobileAction>
+      <MobileAction v-if="!draft.length && selected.length" block variant="link" :disabled="selectionBusy" @click="finish">{{ finishLabel }}</MobileAction>
+      <MobileAction v-else block tone="primary" :disabled="selectionBusy || !hasSelection" @click="finish">{{ finishLabel }}</MobileAction>
     </template>
   </MobileBottomSheet>
 </template>

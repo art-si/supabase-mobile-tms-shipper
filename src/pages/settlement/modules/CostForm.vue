@@ -237,7 +237,7 @@ function save() {
     </view>
   </MobileGlassDisclosure>
   <MobileGlassCard v-if="editable('expenseEvidence')">
-    <BusinessAttachments v-model="urls" :tenant-id="tenant" :disabled="saving" @busy="emit('busy', $event)" />
+    <BusinessAttachments v-model="urls" :tenant-id="tenant" :disabled="disabled" @busy="emit('busy', $event)" />
   </MobileGlassCard>
   <text v-if="editMoney" class="mobile-group-title">{{ lines.length }} 笔费用　合计 {{ total ? formatCnyAmount(total) : '—' }}</text>
   <text v-if="validation || failure" class="shipper-error" role="alert">{{ validation || failure }}</text>

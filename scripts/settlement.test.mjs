@@ -1,6 +1,32 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { controls, source } from './page-controls.mjs'
 import { cents, costLine, conversionError, decimal, invoiceError, paymentError, reimbursementAction, taxAmount } from '../src/utils/finance/settlement.ts'
+
+test('an uncertain settlement locks editable attachments while letting the user return and verify', async t => {
+  const code = source('composables/useSettlement.ts').replace(/^import .*$/gm, '').replace('export function', 'function')
+  const auth = { session: { user: { id: 'one' } }, staff: true, permits: () => true,
+    authenticated: run => run('local'), loadStaffAccess: async () => {} }
+  const { state } = controls(t, code + '\nconst state = useSettlement()', 'state', {
+    useAuthStore: () => auth, usePageTheme: () => ({}), onUnload() {}, ApiError: class extends Error {},
+    staffTenant: async () => 'tenant', userMessage: (_, label) => label
+  })
+  let writes = 0
+  const simulate = () => state.commit('', async () => {}, async () => { writes++; throw Error('timeout') }, '', '')
+  await simulate()
+  assert.equal(state.saving.value, false)
+  assert.equal(state.locked.value, true)
+  assert.match(state.failure.value, /返回列表核对/)
+  await simulate()
+  assert.equal(writes, 1)
+  assert.equal(await state.confirmBack(), true)
+  for (const [file, flag] of [['index', 'locked'], ['Reimburse', 'locked'], ['modules/CostForm', 'disabled']]) {
+    const view = source('pages/settlement/' + file + '.vue')
+    const attachments = view.match(/<BusinessAttachments\b[^>]*v-model="urls"[^>]*>/)?.[0]
+    assert.ok(attachments?.includes(':disabled="' + flag + '"'), file)
+  }
+  assert.match(source('pages/settlement/index.vue'), /<CostForm\b[^>]*:disabled="locked"/)
+})
 
 test('decimal totals and statement allocation limits are exact to one cent', () => {
   assert.equal(decimal(cents('0.1') + cents('0.2')), '0.30')

@@ -108,6 +108,11 @@ const { records, overview, total, busy, moreBusy, error, moreError, hasMore, aut
     }
   }, STAFF_PAGE_SIZE, cause => userMessage(cause, '读取失败，请检查网络或业务权限后重试。'))
 
+const firstLoad = computed(() => !overview.value && !records.value.length && (busy.value || !!error.value))
+// The native summary has two columns. Reserve a full row for long numbers and wide text.
+const summaryItems = computed(() => (overview.value?.facts || []).map(item =>
+  item.value.replace(/[^\x20-\x7e]/g, '00').length > 10 ? { ...item, emphasis: true } : item))
+
 function refresh(preserve = false) {
   if (auth.guard() && !dateError.value && !searching.value) return reload(preserve)
 }
@@ -172,6 +177,10 @@ watchMobilePageQuery(businessPath, query => {
 })
 let timer: ReturnType<typeof setInterval> | undefined
 function stop() { clearInterval(timer); timer = undefined }
+function refreshIfIdle() {
+  if (selected.value || searching.value || moreBusy.value || records.value.length > STAFF_PAGE_SIZE || error.value || moreError.value) return
+  if (report.value || key.value === 'delivery' || key.value === 'driverQuery' || key.value === 'approval') void refresh(true)
+}
 onShow(() => {
   stop()
   const previousRoute = routeSignature
@@ -186,18 +195,15 @@ onShow(() => {
   }
   // #endif
   if (!selected.value) {
-    if (key.value && auth.permits(key.value) && previousRoute === routeSignature && records.value.length) {
+    if (key.value && auth.permits(key.value) && previousRoute === routeSignature && overview.value) {
       if (auth.guard() && !dateError.value && !searching.value) void resume()
     } else restart()
   }
-  timer = setInterval(() => {
-    if (selected.value || searching.value || moreBusy.value || records.value.length > STAFF_PAGE_SIZE || error.value) return
-    if (report.value || key.value === 'delivery' || key.value === 'driverQuery' || key.value === 'approval') void refresh(true)
-  }, 30000)
+  timer = setInterval(refreshIfIdle, 30000)
 })
 onHide(() => {
   stop()
-  if (busy.value && !records.value.length) reset()
+  if (busy.value && !overview.value) reset()
 })
 onUnload(stop)
 usePullDownRefresh(() => refresh(true), () => !busy.value && !selected.value && !searching.value)
@@ -287,13 +293,13 @@ function afterAction() {
       </view>
       <OrderQueryFilters v-if="key === 'orderQuery' && auth.permits(key)" :filters="orderFilters" @apply="filterOrders" />
       <MobileEmptyState v-if="!dateError && overview?.denied" icon="lock" title="账号暂无此项权限" description="请联系管理员开通业务权限。" />
-      <MobilePageSkeleton v-else-if="!dateError && (searching || (!records.length && (busy || error)))" :error="error" @retry="restart" />
+      <MobilePageSkeleton v-else-if="!dateError && (searching || firstLoad)" :error="error" @retry="restart" />
       <template v-else-if="!dateError">
         <MobileLoadError v-if="error" inline title="刷新未完成" :message="error" @retry="refresh(true)" />
         <MobileSectionHeading :title="report ? '区间汇总' : '查询结果'" :description="overview ? '更新于 ' + overview.time : ''"
           :action-label="busy ? '刷新中…' : '刷新'" @action="refresh(true)" />
-        <view v-if="overview?.facts.length" class="mobile-group mobile-group-section business-summary">
-          <MobileMetricGrid :items="overview.facts" summary />
+        <view v-if="summaryItems.length" class="mobile-group mobile-group-section business-summary">
+          <MobileMetricGrid :items="summaryItems" summary />
         </view>
         <view v-if="records.length" class="mobile-group">
           <MobileAction v-for="(row, index) in records" :key="row.id" class="mobile-row" @click="selected = row">

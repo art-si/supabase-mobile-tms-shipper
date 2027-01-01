@@ -316,7 +316,7 @@ async function save() {
               :disabled="locked" :adjust-position="adjustPosition" @keyboard="fieldKeyboard($event, 'number')" />
             <MobileField v-model="form.remark" field="remark" label="备注" placeholder="选填" :maxlength="500"
               :disabled="locked" :adjust-position="adjustPosition" @keyboard="fieldKeyboard($event, 'remark')" no-bottom-space />
-            <BusinessAttachments v-model="urls" :tenant-id="tenant" :disabled="saving" @busy="uploading = $event" />
+            <BusinessAttachments v-model="urls" :tenant-id="tenant" :disabled="locked" @busy="uploading = $event" />
           </view>
         </MobileGlassCard>
         <text v-if="failure" class="shipper-error" role="alert">{{ failure }}</text>

@@ -41,7 +41,9 @@ function route(row: Row) { return [str(row.origin_station), str(row.destination_
 export function reportFacts(key: BusinessKey, r: Row, summary = false) {
   const currency = str(r.currency)
   const amount = (value: unknown, code = '') => value === '***' ? '***' : money(value, code)
-  const reconciled = (value: unknown) => value === null ? '待核算' : amount(value)
+  // A null sum can mean either an empty range or orders still awaiting reconciliation.
+  const reconciled = (value: unknown, count: unknown) =>
+    value === null && !(summary && str(count) === '0') ? '待核算' : amount(value)
   if (key === 'tracking') {
     const mixed = Number(r.currency_count) > 1
     const balance = (value: unknown) => mixed ? '' : amount(value, currency)
@@ -52,28 +54,41 @@ export function reportFacts(key: BusinessKey, r: Row, summary = false) {
       fact('客户', r.customer), fact('币种', mixed ? '' : currency), fact('应收金额', balance(r.total_amount)),
       fact('开票金额', balance(r.invoiced_amount)), fact('净回款', balance(r.received_amount)),
       fact('其他核销', balance(r.other_applied_amount)), fact('到期日', r.due_date), fact('逾期天数', r.days),
-      fact('收款条件', r.payment_term),
+      fact('收款条件', r.payment_term), fact('约定账期（天）', summary ? '' : str(r.payment_term_days) || '未约定'),
+      fact('风险等级', summary ? '' : str(r.risk_level) || '未评级'),
       fact('业务日期', r.period), fact('订单号', r.order_no), fact('运单号', r.waybill_no),
       fact('单据类型', r.document_type), fact('催收记录', r.collection_record)
     ])
   }
-  if (key === 'risk') return present([
-    fact('风险事项', r.count), fact('风险等级', r.risk_level), fact('风险说明', r.description),
-    fact('订单号', r.order_no), fact('风险金额', money(r.risk_amount, currency)), fact('跟进人', r.responsible),
-    fact('处理状态', r.status), fact('处理措施', r.actions), fact('发生时间', r.occurred)
-  ])
+  if (key === 'risk') {
+    if (summary) return present([fact('风险事项', r.count)])
+    const source = r.exception_source === 'manual' ? '人工运输工单'
+      : r.exception_source === 'receipt' ? '回单异常工单'
+      : r.exception_source === '***' || r.exception_id === '***' ? '***'
+      : str(r.exception_id) ? '业务记录' : '系统提示'
+    const timeLabel = r.risk_type === '应收逾期' ? '到期日' : r.exception_source === 'receipt' ? '上报时间'
+      : source === '系统提示' ? '提示时间' : '发生时间'
+    return present([
+      fact('风险等级', str(r.risk_level) || '未评级'), fact('风险说明', r.description),
+      fact('事项来源', source), fact('分级依据', r.risk_basis),
+      fact('订单号', r.order_no), fact('车牌', r.plate), fact('司机', r.driver), fact('客户', r.customer),
+      fact('风险金额', amount(r.risk_amount, currency)), fact('预计损失', amount(r.estimated_loss, currency)),
+      fact('币种', currency), fact('跟进人', r.responsible), fact('处理状态', r.status),
+      fact('处理措施', r.actions), fact(timeLabel, r.occurred)
+    ])
+  }
   const counts: Partial<Record<BusinessKey, string>> = {
     monthly: '统计月份', vehicleProfit: '车辆数', routeProfit: '线路数', productivity: '司机数',
     orderProfit: '订单数', customerProfit: '客户数'
   }
   const pay = (value: unknown) => amount(value, str(r.payroll_currency))
   return present([
-    fact('营收', amount(r.revenue)), fact('核算毛利', reconciled(r.reconciled_profit)),
-    fact('核算成本', reconciled(r.reconciled_cost)), fact(summary ? counts[key] || '统计数量' : '订单数', r.count),
+    fact('营收', amount(r.revenue)), fact('核算毛利', reconciled(r.reconciled_profit, r.count)),
+    fact('核算成本', reconciled(r.reconciled_cost, r.count)), fact(summary ? counts[key] || '统计数量' : '订单数', r.count),
     fact('订单总数', summary && key !== 'orderProfit' ? r.orders : ''),
     fact('缺核算依据', r.reconciliation_pending), fact('核算状态', r.reconciliation_status),
     fact('年累计截至', r.ytd_end), fact('年累计营收', amount(r.ytd_revenue)),
-    fact('年累计成本', reconciled(r.ytd_cost)), fact('年累计毛利', reconciled(r.ytd_profit)),
+    fact('年累计成本', reconciled(r.ytd_cost, r.ytd_count)), fact('年累计毛利', reconciled(r.ytd_profit, r.ytd_count)),
     fact('客户', r.customer), fact('车牌', r.plate), fact('司机', r.driver), fact('线路', r.route),
     fact('运量（吨）', r.weight_tons), fact('方量（m³）', r.volume), fact('待归集订单', r.undispatched),
     fact('已归集成本', amount(r.cost)), fact('已归集毛利', amount(r.profit)), fact('已归集毛利率（%）', r.margin),
@@ -120,10 +135,11 @@ function reportLinks({ key, start, end, keyword }: BusinessQuery, row: Row) {
       '&end=' + end + '&keyword=' + encodeURIComponent(keyword) })
   } else if (['vehicleProfit', 'routeProfit', 'productivity', 'customerProfit'].includes(key)) {
     related('orderProfit', label)
-  } else if (key === 'orderProfit') {
+  } else if (key === 'orderProfit' || key === 'risk' || key === 'tracking') {
     const id = str(row.order_id)
-    if (isRecordId(id))
+    if (isRecordId(id) && str(row.order_no) !== '***')
       links.push({ target: 'orderQuery', url: '/pages/business/index?key=orderQuery&id=' + id })
+    if (key !== 'orderProfit') return links
     if (!/[、,，]/.test(str(row.plate))) related('vehicleProfit', str(row.plate))
     if (!/[、,，]/.test(str(row.driver))) related('productivity', str(row.driver))
   }

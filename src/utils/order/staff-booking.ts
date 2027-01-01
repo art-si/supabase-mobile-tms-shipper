@@ -34,11 +34,11 @@ export const draftOrder = () => ({
 export type Draft = ReturnType<typeof draftOrder>
 export function changeContract(form: Draft, contract: OrderContract | null, makeId: () => number) {
   if (contract?.id === form.contract?.id || (contract && contract.customerId !== form.shipping.customer?.id)) return
-  const hadPrice = form.lines.some(line => line.source?.unitPrice != null)
+  const hadImportedLines = form.lines.some(line => line.source)
   form.contract = contract
   form.lines = form.lines.filter(line => !line.source)
   if (!form.lines.length) form.lines = [cargo(makeId())]
-  if (hadPrice) form.freight = ''
+  if (hadImportedLines) form.freight = ''
 }
 export function addContractLines(form: Draft, details: ContractLine[], makeId: () => number) {
   const selected = form.contract
@@ -71,6 +71,9 @@ export function contractFreight(lines: Draft['lines']) {
     cents += Math.round(cost * 100)
   }
   return cents / 100
+}
+export function hasUnpricedCargo(lines: Draft['lines']) {
+  return lines.some(line => line.source?.unitPrice === null)
 }
 export const choice = (list: Choice[], id: string) => list.find(x => x.id === id)?.name || ''
 export const stationName = (draft: Draft, data: Options, side: Side) => choice(data[side], draft[side].station)
@@ -113,7 +116,9 @@ export function issues(step: number, form: Draft, options: Options, fleet: Vehic
       if (!enteringLocations) continue
       for (const axis of ['longitude','latitude'] as const) {
         const max = axis === 'longitude' ? 180 : 90
-        if (!/^-?\d+(?:\.\d+)?$/.test(person[axis].trim()) || Math.abs(Number(person[axis])) > max) {
+        if (!person[axis].trim()) {
+          errors[key + '-' + axis] = '请补齐' + label + '地' + (axis === 'longitude' ? '经度' : '纬度')
+        } else if (!/^-?\d+(?:\.\d+)?$/.test(person[axis].trim()) || Math.abs(Number(person[axis])) > max) {
           errors[key + '-' + axis] = '请填写 ±' + max + ' 范围内的数值'
         }
       }
@@ -149,8 +154,8 @@ export function issues(step: number, form: Draft, options: Options, fleet: Vehic
   if (step === 2) {
     if (options.manual && !form.orderNo.trim()) errors['order-no'] = '请输入运单号'
     if (!choice(options.payment, form.fields.payment)) errors.payment = '请选择付款方式'
-    if (form.freight && !/^\d{1,9}(\.\d{1,2})?$/.test(form.freight)) errors.freight = '金额最多两位小数'
-
+    if (!form.freight && hasUnpricedCargo(form.lines)) errors.freight = '合同单价不完整，请填写运费，免运费请填 0'
+    else if (form.freight && !/^\d{1,9}(\.\d{1,2})?$/.test(form.freight)) errors.freight = '金额最多两位小数'
   }
   return errors
 }

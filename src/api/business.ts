@@ -109,7 +109,7 @@ export async function fetchBusiness(token: string, uid: string, query: BusinessQ
     result = period
     if (year) {
       const totals = object(year.summary)
-      result.summary = { ...object(period.summary), ytd_end: end, ytd_revenue: totals.revenue,
+      result.summary = { ...object(period.summary), ytd_end: end, ytd_count: totals.count ?? year.total, ytd_revenue: totals.revenue,
         ytd_cost: totals.reconciled_cost, ytd_profit: totals.reconciled_profit }
     }
   } else if (key === 'contract') {
