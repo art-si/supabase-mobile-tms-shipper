@@ -9,9 +9,7 @@ import { asciiBase64 } from '@mobile-core/native-glass-glyph'
 // #endif
 import MobileAuthMark from '@mobile-core/components/MobileAuthMark.vue'
 import MobileLogin from '@mobile-core/components/MobileLogin.vue'
-// #ifndef MP-WEIXIN
 import MobileHuaweiLogin from '@mobile-core/components/MobileHuaweiLogin.vue'
-// #endif
 // #ifdef H5
 import { hasMobileOAuthCallback } from '@mobile-core/mobile-oauth'
 import { onUnmounted } from 'vue'
@@ -143,11 +141,9 @@ function explainError(error: unknown, channel?: 'phone') {
         <MobileAuthMark :fallback="mark" />
       </template>
       <template #login-options>
-        <!-- #ifndef MP-WEIXIN -->
-        <MobileHuaweiLogin v-if="!fromWorkspace && hasSupabaseConfig" app="tms-shipper" hide-unavailable
+        <MobileHuaweiLogin v-if="!fromWorkspace && hasSupabaseConfig" app="tms-shipper"
           :api="SUPABASE_URL" :public-key="SUPABASE_KEY" callback="com.artsi.tms.shipper://auth/callback"
           :accept="auth.loginWithHuawei" @success="goHome" />
-        <!-- #endif -->
         <MobileAction v-if="fromWorkspace" variant="link" @click="leaveWorkspace">返回工作台</MobileAction>
       </template>
     </MobileLogin>

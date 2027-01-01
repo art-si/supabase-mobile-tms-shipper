@@ -369,7 +369,7 @@ async function submit() {
             v-model="contacts[side.id].address" :field="`${side.id}-address`" label="详细地址" :input-label="`${side.label}详细地址`"
             :adjust-position="adjustPosition" @keyboard="fieldKeyboard($event, `${side.id}-address`)"
             placeholder="省市区、街道及门牌号" :maxlength="240" :error="errors[`${side.id}-address`]"
-            :focus="focused === `${side.id}-address`" :disabled="saving" multiline :multiline-rows="2" :multiline-min-height="68" required
+            :focus="focused === `${side.id}-address`" :disabled="saving" multiline :multiline-rows="2" :multiline-min-height="68" required no-bottom-space
           />
         </view>
       </view>
@@ -532,7 +532,9 @@ async function submit() {
 /* #ifdef APP && VUE3-VAPOR */
 .shipment-group__title { margin-left: 8px; }
 .shipment-group__header, .shipment-cargo__header, .shipment-cargo, .shipment-quantity { margin-bottom: 8px; }
-.shipment-fields, .shipper-contact-fields { margin-top: 10px; }
+.shipment-fields { margin-top: 10px; }
+// Contact fields already follow a field with its own 12px bottom margin.
+.shipment-section { --mobile-form-row-gap: 0px; }
 .shipment-remove { margin-left: 8px; }
 /* #endif */
 </style>

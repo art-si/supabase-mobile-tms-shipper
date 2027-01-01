@@ -1,3 +1,4 @@
+import { requestSupabaseData } from '@mobile-core/supabase-rest'
 import { runtimeFailure } from '@mobile-core/runtime-failure'
 import { parseLoginAccount } from '@mobile-core/account'
 import { authErrorCode, refreshGrantPath } from '@mobile-core/session-snapshot'
@@ -55,7 +56,7 @@ export function request<T>(path: string, data: object = {}, token?: string, meth
     return Promise.reject(new ApiError(0, '', '尚未配置货主服务，请联系管理员。'))
   }
   return new Promise((resolve, reject) => {
-    uni.request({
+    requestSupabaseData(path, {
       url: `${URL}${path}`,
       method,
       timeout: 15_000,

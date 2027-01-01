@@ -173,6 +173,8 @@ onPullDownRefresh(async () => { await refresh(); uni.stopPullDownRefresh() })
 }
 
 /* #ifdef APP && VUE3-VAPOR */
-.home-section { margin-top: 12px; }
+.home-content { --mobile-workspace-card-padding: 12px; }
+.home-overview { --mobile-section-heading-gap: 0px; }
+.home-section { margin-top: 12px; --mobile-action-group-top: 12px; }
 /* #endif */
 </style>

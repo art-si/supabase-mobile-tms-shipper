@@ -1,4 +1,5 @@
 {
+  "sharedIcons": ["auth-icons"],
   "nativeTypography": "tms-sc",
   "androidDebug": {
     "bundle": "com.artsi.tms.shipper.debug",

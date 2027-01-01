@@ -85,8 +85,13 @@ defineProps<{ order: OrderSummary }>()
 }
 
 /* #ifdef APP && VUE3-VAPOR */
-.order-card { flex-direction: column; align-items: stretch; justify-content: flex-start; }
-.order-card__route { margin-top: 6px; margin-bottom: 6px; }
+.order-card {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  padding: 16px;
+}
+.order-card__route { margin-top: 8px; margin-bottom: 8px; }
 .order-card__cargo { margin-right: 8px; }
 /* #endif */
 </style>

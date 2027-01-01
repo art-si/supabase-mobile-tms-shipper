@@ -52,7 +52,7 @@ useNativeIconFont()
 // Leave room for the full phone number and its clear control.
 .shipper-contact-fields { @include form.field-grid($min-width: 12rem); }
 /* #ifdef APP && VUE3-VAPOR */
-.shipper-contact-name { margin-bottom: 8px; }
+.shipper-contact-name { margin-bottom: 12px; }
 /* #endif */
 
 page {

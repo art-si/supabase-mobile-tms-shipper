@@ -211,6 +211,6 @@ const returnToSource = getCurrentPages().length <= 1 ? workspaceBackAction() : u
 /* #ifdef APP && VUE3-VAPOR */
 .order-filters { margin-bottom: 12px; }
 .order-status-options { margin-top: 8px; }
-.order-list-heading { margin-bottom: 8px; }
+.order-list-heading { margin-bottom: 12px; }
 /* #endif */
 </style>

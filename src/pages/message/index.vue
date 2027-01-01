@@ -362,7 +362,7 @@ async function markAllRead() {
 /* #ifndef APP */
 .message-row__meta { max-width: 42%; }
 /* #endif */
-.message-time { color: var(--mobile-workspace-muted); font-size: var(--mobile-type-caption); font-variant-numeric: tabular-nums; }
+.message-time { color: var(--mobile-workspace-muted); font-size: var(--mobile-type-caption); line-height: 1.4; font-variant-numeric: tabular-nums; }
 .message-content { font-size: var(--mobile-type-body); line-height: 1.45; color: var(--tms-text); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* #ifdef H5 */

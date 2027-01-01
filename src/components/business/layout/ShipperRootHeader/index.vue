@@ -63,5 +63,8 @@ function select(id: string) {
 .staff-mark { flex-shrink:0; width:24px; height:24px; margin-right:8px; border-radius:4px; }
 .staff-title { flex:1; min-width:0; font-size:var(--mobile-header-title-size,var(--mobile-type-title)); font-weight:700; text-align:left; }
 .staff-inbox { position:relative; flex-shrink:0; min-width:44px; min-height:44px; }
+/* #ifdef APP && VUE3-VAPOR */
+.staff-title { line-height: var(--mobile-header-title-height, 1.25); }
+/* #endif */
 .staff-count { position:absolute; right:0; top:0; pointer-events:none; }
 </style>
