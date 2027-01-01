@@ -311,7 +311,7 @@ function openExecution(id: string) {
             :disabled="!auth.permits('loaded')" @click="openExecution(result.waybill_ids[i])">{{ no }}</MobileAction>
           <text v-for="(item, i) in result.warnings" :key="i" class="shipper-copy">{{ item.subject_label }} {{ item.message }}</text>
         </view>
-        <MobileAction tone="primary" block @click="backToList(auth.permits('loaded') ? 'loaded' : 'pending')">返回运单列表</MobileAction>
+        <MobileAction variant="link" block @click="backToList(auth.permits('loaded') ? 'loaded' : 'pending')">返回运单列表</MobileAction>
       </template>
       <template v-else-if="first">
         <view v-for="row in rows" :key="row.id" class="card shipper-card shipper-stack">
