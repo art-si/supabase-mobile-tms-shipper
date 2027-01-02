@@ -13,7 +13,7 @@ function openPicker(t, read, source = 'reimburse') {
   const calls = []
   const props = vue.reactive({ label: '报销单', scope: { source, tenant: 'A' }, multiple: true })
   const picker = controls(t, script,
-    'opened, keyword, busy, moreBusy, more, manualMore, pending, offset, shown, error, moreError, search, load, append, choose, finish, selected, validation, showFooter, finishLabel, hasSelection', {
+    'opened, keyword, busy, moreBusy, more, manualMore, pending, offset, shown, error, moreError, search, load, append, choose, finish, selected, validation, showFooter, finishLabel, hasSelection, emptyHint', {
       props, selected: vue.ref([]), createLatestRequest, mergePageRows, conversionError,
       auth: { authenticated: run => run('local') },
       uni: { getWindowInfo: () => ({ windowHeight: 800 }) },
@@ -134,6 +134,21 @@ test('a refreshed waybill mismatch keeps the sheet open until corrected, and can
   picker.choose('2')
   picker.finish()
   assert.deepEqual(picker.selected.value.map(item => item.id), ['1'])
+})
+
+test('empty choices suggest only filters available for the current record type and search', async t => {
+  for (const [source, hint] of [['order', /客户和对账日期/], ['cost', /承运商和对账日期/], ['receipt', /^$/]]) {
+    const picker = openPicker(t, () => ({ items: [], more: false, next: 0 }), source)
+    await settled(picker)
+    assert.match(picker.emptyHint.value, hint)
+    picker.keyword.value = '2026'
+    await picker.search('2026')
+    assert.match(picker.emptyHint.value, /清空搜索关键词/)
+    assert.equal(picker.showFooter.value, false)
+    picker.keyword.value = ''
+    await picker.search('')
+    assert.match(picker.emptyHint.value, hint)
+  }
 })
 
 test('empty pickers omit the zero-count action while existing selections can still be cleared', async t => {
