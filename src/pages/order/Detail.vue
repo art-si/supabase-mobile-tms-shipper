@@ -120,7 +120,7 @@ function copyNumber(number: string) {
 <template>
   <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page shipper-page', themeName]">
     <MobileTopBar capsule="always" title="订单详情" show-back back-fallback="/pages/order/index" />
-    <view class="shipper-content" role="main">
+    <view class="shipper-content mobile-card-stack" role="main">
       <view v-if="submitted" class="mobile-inline-pair mobile-inline-pair--start detail-success" role="status">
         <view class="mobile-inline-pair__icon detail-status-icon"><MobileIcon name="check" size="1em" em-role="label" color="var(--tms-green-strong)" /></view>
         <view class="detail-success__copy">
@@ -142,7 +142,7 @@ function copyNumber(number: string) {
           <view class="shipper-heading detail-overview__meta">
             <view class="detail-overview__numbers">
               <text class="detail-number" user-select translate="no">{{ order.orderNo }}</text>
-              <text class="shipper-copy detail-time">委托时间 {{ formatTime(order.createdAt, true) }}</text>
+              <text class="shipper-copy detail-time detail-overview__time">委托时间 {{ formatTime(order.createdAt, true) }}</text>
             </view>
             <MobileAction variant="link" class="shipper-inline detail-copy" aria-label="复制订单号" @click="copyNumber(order.orderNo)">复制</MobileAction>
           </view>
@@ -222,7 +222,7 @@ function copyNumber(number: string) {
                 <text class="detail-batch__number">{{ item.title }}</text>
                 <text class="shipper-copy" user-select>{{ item.contact.address || '地址待确认' }}</text>
                 <text
-                  v-if="item.contact.name || item.contact.phone" class="shipper-copy" user-select
+                  v-if="item.contact.name || item.contact.phone" class="shipper-copy detail-contact__info" user-select
                 >{{ [item.contact.name, item.contact.phone].filter(Boolean).join(' · ') }}</text>
               </view>
             </view>
@@ -361,7 +361,7 @@ function copyNumber(number: string) {
   font-weight: var(--mobile-font-semibold);
   text-align: center;
 }
-.detail-group { display: grid; padding-block: 0; }
+.detail-group { display: grid; }
 .detail-contact { display: flex; gap: var(--mobile-space-3); align-items: flex-start; }
 .detail-contact, .detail-cargo { padding-block: 14px; }
 .detail-divided { border-top: 1px solid var(--mobile-workspace-line); }
@@ -386,6 +386,7 @@ function copyNumber(number: string) {
 .detail-contact__body, .detail-cargo { display: grid; min-width: 0; }
 
 /* #ifndef APP && VUE3-VAPOR */
+.detail-group { padding-block: 0; }
 .detail-success__copy, .detail-overview__numbers { gap: 2px; }
 .detail-contact__body, .detail-cargo { gap: 3px; }
 .detail-event { gap: 4px 12px; border-inline-start: 1px solid var(--mobile-workspace-line); }
@@ -395,14 +396,22 @@ function copyNumber(number: string) {
 }
 /* #endif */
 /* #ifdef APP && VUE3-VAPOR */
+// Native Text without a line height uses the page's default line box,
+// including on the small labels above and below the route.
+.detail-label, .detail-number, .detail-batch__number, .detail-contact__direction { line-height: 1.4; }
+.detail-overview__time { margin-top: 2px; }
+.detail-contact__info { margin-top: 3px; }
+.detail-progress__heading { margin-bottom: 8px; }
+.detail-progress__note { margin-top: 16px; }
 .detail-status-icon { margin-right: 8px; }
 .detail-no-batch__copy {
   flex: 1;
   font-size: 13px;
+  line-height: 1.5;
   color: var(--mobile-workspace-muted);
 }
-.detail-route { margin-top: 8px; margin-bottom: 8px; }
-.detail-section-heading { margin-bottom: 8px; }
+.detail-route { margin-top: 12px; margin-bottom: 12px; }
+.detail-section-heading { margin-bottom: 12px; }
 .detail-count { margin-right: 8px; margin-bottom: 8px; }
 .detail-time { color: var(--mobile-workspace-muted); }
 .detail-events { margin-top: 8px; }

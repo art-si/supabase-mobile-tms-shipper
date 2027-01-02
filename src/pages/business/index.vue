@@ -256,10 +256,10 @@ function afterAction() {
 </script>
 
 <template>
-  <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page shipper-page mobile-page', themeName]">
+  <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page shipper-page mobile-page', themeName, key === 'orderQuery' ? 'mobile-operation-form' : '']">
     <ShipperRootHeader v-if="approvalRoot" tab="approval" title="审批中心" />
     <MobileTopBar v-else capsule="always" :title="title" show-back :back-action="returnToSource" back-fallback="/pages/home/index" />
-    <view class="shipper-content" :class="{ 'shipper-content--tabbed': approvalRoot }" :style="approvalRoot ? sceneMotion : undefined" role="main">
+    <view class="shipper-content mobile-list-stack" :class="{ 'shipper-content--tabbed': approvalRoot }" :style="approvalRoot ? sceneMotion : undefined" role="main">
       <view v-if="key === 'approval'" class="mobile-group-section">
         <MobileSegmented :model-value="queue" :options="queues" single-row label="审批范围"
           surface="hybrid" @update:model-value="selectQueue" />
@@ -291,7 +291,9 @@ function afterAction() {
       <view class="mobile-group-section">
         <MobileSearch v-model="draft" name="business-search" :label="placeholder" :placeholder="placeholder" live liquid @search="search" />
       </view>
-      <OrderQueryFilters v-if="key === 'orderQuery' && auth.permits(key)" :filters="orderFilters" @apply="filterOrders" />
+      <view v-if="key === 'orderQuery' && auth.permits(key)" class="mobile-group-section">
+        <OrderQueryFilters :filters="orderFilters" @apply="filterOrders" />
+      </view>
       <MobileEmptyState v-if="!dateError && overview?.denied" icon="lock" title="账号暂无此项权限" description="请联系管理员开通业务权限。" />
       <MobilePageSkeleton v-else-if="!dateError && (searching || firstLoad)" :error="error" @retry="restart" />
       <template v-else-if="!dateError">

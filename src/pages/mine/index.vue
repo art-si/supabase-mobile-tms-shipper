@@ -51,12 +51,7 @@ const { photo: accountPhoto, rejectPhoto, refreshPhoto } = useAccountPhoto(
 )
 const accountDetail = computed(() => {
   const masked = maskedAccount(auth.session?.user?.email || auth.session?.user?.phone || '')
-  // Keep the masked account intact when a long company name fills the first line.
-  let separator = ' · '
-  // #ifdef APP && VUE3-VAPOR
-  separator = '\n'
-  // #endif
-  return [auth.staff ? data.value?.tenantName : '', masked !== accountName.value ? masked : ''].filter(Boolean).join(separator) || undefined
+  return [auth.staff ? data.value?.tenantName : '', masked !== accountName.value ? masked : ''].filter(Boolean).join(' · ') || undefined
 })
 const groups = computed(() => {
   const sections: { title: string; keys: WorkspaceKey[] }[] = [
@@ -116,7 +111,7 @@ function openFeature(key: WorkspaceKey) {
           </view>
         </template>
         <template #services>
-          <view v-for="group in groups" :key="group.title" class="mobile-account-overview__section mobile-group-section">
+          <view v-for="group in groups" :key="group.title" class="mobile-group-section">
             <MobileSectionHeading :title="group.title" />
             <view class="mobile-group">
               <MobileAction v-for="key in group.keys" :key="key" class="mobile-row mobile-business-account__row" variant="row" wrap @click="openFeature(key)">

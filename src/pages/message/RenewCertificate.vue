@@ -143,26 +143,26 @@ function back() {
 <template>
   <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page shipper-page mobile-operation-form mobile-page', themeName]">
     <MobileTopBar title="登记续证" capsule="always" show-back guard-system-back back-fallback="/pages/message/index" :confirm-back="confirmBack" />
-    <view class="shipper-content" role="main">
+    <view class="shipper-content mobile-card-stack" role="main">
       <MobileEmptyState v-if="denied" icon="lock" title="暂无此项权限" />
       <MobilePageSkeleton v-else-if="busy || error" label="正在核对原证件…" :error="error" @retry="load" />
       <template v-else-if="old">
-        <view class="card shipper-card shipper-stack">
+        <view class="card shipper-card mobile-form-stack">
           <text class="section-title" role="heading" aria-level="2">{{ old.subjectLabel }} · {{ certificateTypeName(old.certificateType) }}</text>
-          <text class="shipper-copy">原证有效期至 {{ old.expiresOn }}</text>
+          <text class="shipper-copy mobile-stack-item">原证有效期至 {{ old.expiresOn }}</text>
         </view>
         <template v-if="renewal">
           <MobileEmptyState icon="check" title="新证已登记" :description="'新证有效期至 ' + renewal.expiresOn" action-label="返回提醒" @action="back" />
         </template>
         <MobileEmptyState v-else-if="old.status === 'handled' || old.status === 'revoked'" icon="info" :title="old.status === 'handled' ? '此证件已处理' : '此证件已作废'" action-label="返回提醒" @action="back" />
         <template v-else>
-          <view class="card shipper-card shipper-stack">
+          <view class="card shipper-card mobile-form-stack">
             <MobileField v-model="form.number" field="renew-number" label="新证件编号" placeholder="填写新证件上的编号" required :maxlength="120" :disabled="locked"
               :error="checked ? numberError : ''" :adjust-position="adjustPosition" @keyboard="fieldKeyboard($event, 'renew-number')" />
             <MobileDateField v-model="form.expires" field="renew-expires" label="新证有效期至" required :disabled="locked" :error="checked ? expiryError : ''" @keyboard="fieldKeyboard($event, 'renew-expires')" />
             <MobileDateField v-model="form.issued" field="renew-issued" label="签发日期" :disabled="locked" :max="form.expires || undefined" :error="checked ? dateError(form.issued) : ''" @keyboard="fieldKeyboard($event, 'renew-issued')" />
             <MobileDateField v-model="form.starts" field="renew-starts" label="有效期自" :disabled="locked" :max="form.expires || undefined" :error="checked ? dateError(form.starts) : ''" @keyboard="fieldKeyboard($event, 'renew-starts')" />
-            <MobileField field="renew-owner" label="责任人" required :error="checked && owners.length ? ownerError : ''"
+            <MobileField field="renew-owner" label="责任人" required no-bottom-space :error="checked && owners.length ? ownerError : ''"
               :hint="owners.length ? '' : '暂无可选责任人，请联系管理员配置后，打开责任人列表下拉刷新。'">
               <MobileSelect v-model="form.responsible" field="renew-owner" label="责任人" placeholder="选择责任人" :disabled="locked"
                 :options="owners" :reload-options="refreshOwners" empty-label="没有匹配的责任人" />

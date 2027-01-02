@@ -55,15 +55,15 @@ function reset() {
 </script>
 
 <template>
-  <view class="shipper-stack">
+  <view class="shipper-stack mobile-form-stack">
     <MobileAction variant="link" :aria-expanded="expanded" @click="toggle">{{ toggleLabel }}</MobileAction>
     <template v-if="expanded">
-      <MobileField v-model="draft.shipping" field="order-shipping" label="发货方" placeholder="姓名、电话或地址" clearable />
+      <MobileField v-model="draft.shipping" class="mobile-stack-item" field="order-shipping" label="发货方" placeholder="姓名、电话或地址" clearable />
       <MobileField v-model="draft.receiving" field="order-receiving" label="收货方" placeholder="姓名、电话或地址" clearable />
       <MobileLoadError v-if="failed" inline message="订单状态加载失败" @retry="loadStatuses" />
       <MobileSelect v-else v-model="draft.status" field="order-status" label="订单状态" :options="options"
         :disabled="loading" :placeholder="loading ? '正在读取状态…' : '全部状态'" />
-      <MobileActionPair>
+      <MobileActionPair class="mobile-stack-item">
         <template #leading><MobileAction block variant="link" @click="reset">清空筛选</MobileAction></template>
         <template #trailing><MobileAction block tone="primary" @click="apply">应用筛选</MobileAction></template>
       </MobileActionPair>

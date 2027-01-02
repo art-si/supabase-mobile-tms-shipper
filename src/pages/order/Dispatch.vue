@@ -300,7 +300,7 @@ function openExecution(id: string) {
   <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page shipper-page mobile-operation-form', themeName]">
     <MobileTopBar capsule="always" :title="title" show-back back-fallback="/pages/order/index"
       guard-system-back :confirm-back="confirmBack" />
-    <view class="shipper-content dispatch-detail" role="main">
+    <view class="shipper-content dispatch-detail mobile-card-stack" role="main">
       <MobilePageSkeleton v-if="busy || error" :error="error" label="正在加载运单…" @retry="load" />
       <MobileEmptyState v-else-if="unavailable" class="shipper-card" icon="waybill" :title="unavailable"
         action-label="返回运单列表" @action="backToList()" />
@@ -317,19 +317,19 @@ function openExecution(id: string) {
         <view v-for="row in rows" :key="row.id" class="card shipper-card shipper-stack">
           <view class="mobile-card-identity"><text class="mobile-card-identity__main dispatch-number">{{ number(row) }}</text>
             <TmsStatusTag :status="status(row)" :batch="mode === 'loaded'" /></view>
-          <MobileRoute emphasis="subtitle" :origin="origin(row)" :destination="destination(row)" />
-          <text v-if="row.shipping_customer_name || row.receiving_customer_name" class="shipper-copy">{{ parties(row) }}</text>
+          <MobileRoute class="mobile-stack-item" emphasis="subtitle" :origin="origin(row)" :destination="destination(row)" />
+          <text v-if="row.shipping_customer_name || row.receiving_customer_name" class="shipper-copy mobile-stack-item">{{ parties(row) }}</text>
           <template v-if="mode === 'pending' && locationMissing(row)">
-            <text class="shipper-copy">此单缺少装卸坐标，司机将无法打卡。{{ mayLocate(row) ? '' : '请联系开单员维护。' }}</text>
+            <text class="shipper-copy mobile-stack-item">此单缺少装卸坐标，司机将无法打卡。{{ mayLocate(row) ? '' : '请联系开单员维护。' }}</text>
             <template v-if="locationId === row.id && mayLocate(row)">
               <MobileField v-for="field in stops" :key="field.key" v-model="locationValues[field.key]"
                 :label="field.name" :field="row.id + '-' + field.key" :disabled="working" :placeholder="'范围 ±' + field.limit" required />
               <MobileAction block tone="primary" :disabled="working" :loading="pendingAction === 'location'" @click="saveLocation(row)">保存装卸位置</MobileAction>
               <MobileAction block variant="link" :disabled="working" @click="locationId = ''; formError = ''">取消补录</MobileAction>
             </template>
-            <MobileAction v-else-if="mayLocate(row) && !reviewing" block variant="link" :disabled="working || !!locationId" @click="editLocation(row)">补录装卸位置</MobileAction>
+            <MobileAction v-else-if="mayLocate(row) && !reviewing" class="mobile-stack-item" block variant="link" :disabled="working || !!locationId" @click="editLocation(row)">补录装卸位置</MobileAction>
           </template>
-          <text v-for="(cargo, i) in (mode === 'pending' ? availableCargo(row) : row.cargo_items)" :key="i" class="shipper-copy">{{ cargoSummary(cargo, i) }}</text>
+          <text v-for="(cargo, i) in (mode === 'pending' ? availableCargo(row) : row.cargo_items)" :key="i" class="shipper-copy mobile-stack-item">{{ cargoSummary(cargo, i) }}</text>
         </view>
         <template v-if="mode === 'loaded'">
           <view class="card shipper-card shipper-stack">
@@ -365,7 +365,7 @@ function openExecution(id: string) {
         <template v-else-if="!kind">
           <MobileAction v-if="groupAction" tone="primary" block :disabled="working" :loading="pendingAction === groupAction" @click="edit(groupAction)">{{ planLabels[groupAction] }}</MobileAction>
           <MobileAction v-if="!groupAction && canSingle" tone="primary" block :disabled="working" :loading="pendingAction === 'single'" @click="edit('single')">整单配载</MobileAction>
-          <MobileAction v-if="!groupAction && canSplit" block variant="link" :disabled="working" :loading="pendingAction === 'split'" @click="edit('split')">{{ first.dispatch_status === 'partial' ? '继续拆单配载' : '拆单配载' }}</MobileAction>
+          <MobileAction v-if="!groupAction && canSplit" :class="{ 'mobile-stack-item': canSingle }" block variant="link" :disabled="working" :loading="pendingAction === 'split'" @click="edit('split')">{{ first.dispatch_status === 'partial' ? '继续拆单配载' : '拆单配载' }}</MobileAction>
         </template>
         <template v-else-if="!reviewing">
           <text v-if="addressNotice" class="shipper-copy" role="status">{{ addressNotice }}</text>
@@ -410,5 +410,8 @@ function openExecution(id: string) {
 .dispatch-detail .shipper-copy, .dispatch-number { overflow-wrap: anywhere; }
 .dispatch-evidence { margin-top: 12px; }
 .dispatch-number { color: var(--mobile-workspace-ink); font-size: var(--mobile-type-name, 14px); font-weight: var(--mobile-font-semibold); font-variant-numeric: tabular-nums; }
+/* #ifdef APP && VUE3-VAPOR */
+.dispatch-number { line-height: 1.4; }
+/* #endif */
 </style>
 

@@ -20,7 +20,7 @@ const { reload, reloading, reloadError } = useOptionReload(emptyField, { reloadO
       :placeholder="'选择' + label" :search-placeholder="searchPlaceholder" :clearable="!required" :empty-label="empty || '暂无可用资料，请核对权限或联系财务。'" />
     <template v-if="emptyField && reloadOptions">
       <text v-if="reloadError" class="shipper-error" role="alert">刷新失败，请重试。</text>
-      <MobileAction block variant="link" :disabled="reloading" @click="reload">{{ reloading ? '正在刷新…' : '刷新' + label }}</MobileAction>
+      <MobileAction class="mobile-stack-item--tight" block variant="link" :disabled="reloading" @click="reload">{{ reloading ? '正在刷新…' : '刷新' + label }}</MobileAction>
     </template>
   </MobileField>
 </template>

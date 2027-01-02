@@ -75,7 +75,7 @@ function open(id?: string, invite = false) {
   <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact','page shipper-page mobile-page',themeName]"
     scroll-body-id="master-list-body" refreshable :refreshing="refreshing" @refresh="pullRefresh" @more="searchText.trim() === keyword && append(true)">
     <template #header><MobileTopBar capsule="always" :title="title" show-back :back-action="returnToSource" back-fallback="/pages/mine/index" /></template>
-    <view class="shipper-content" role="main">
+    <view class="shipper-content mobile-list-stack" role="main">
       <MobileEmptyState v-if="overview?.denied" icon="lock" title="暂无查看权限" description="请联系管理员开通这项基础资料权限。" />
       <template v-else>
         <view class="mobile-group-section">

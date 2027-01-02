@@ -240,7 +240,7 @@ function restoreDeleteFocus() {
 <template>
   <MobileWorkspace :workbench-preset="theme.preset" :container-class="['mobile-compact', 'page shipper-page', themeName, editing ? 'mobile-operation-form' : '']">
     <MobileTopBar capsule="always" :title="title" show-back back-fallback="/pages/mine/index" guard-system-back :confirm-back="confirmBack" />
-    <view class="shipper-content" role="main">
+    <view class="shipper-content mobile-form-stack" :class="{ 'mobile-card-stack': editing }" role="main">
       <text v-if="auth.staff" class="shipper-copy">请从「我的」打开所属业务工作台。</text>
       <template v-else>
         <view v-if="editing" class="card shipper-card shipper-stack">
@@ -248,14 +248,14 @@ function restoreDeleteFocus() {
             <text class="section-title" role="heading" aria-level="2">{{ id ? '编辑' : '新增' }}{{ isAddress ? '地址' : '货物' }}</text>
             <MobileAction variant="link" class="shipper-inline" :disabled="saving" @click="cancelEditing">取消</MobileAction>
           </view>
-          <MobileField
+          <MobileField class="mobile-stack-item"
             v-model="itemTitle" field="saved-title" :label="isAddress ? '地址名称' : '货物名称'"
             :adjust-position="adjustPosition" @keyboard="fieldKeyboard($event, 'saved-title')"
             :placeholder="isAddress ? '例如临平发货仓…' : '例如包装纸箱…'"
             :disabled="saving" :error="errors.title" :focus="focused === 'title'" required
           />
           <template v-if="isAddress">
-            <view class="saved-contact shipper-contact-fields">
+            <view class="shipper-contact-fields">
               <MobileField class="mobile-form-pair__full shipper-contact-name"
                 v-model="contact.name" field="saved-name" label="联系人" placeholder="姓名…" :maxlength="60"
                 :adjust-position="adjustPosition" @keyboard="fieldKeyboard($event, 'saved-name')"
@@ -274,7 +274,7 @@ function restoreDeleteFocus() {
             />
           </template>
           <text v-if="editorError" class="shipper-error" role="alert">{{ editorError }}</text>
-          <MobileAction class="tms-primary-action saved-edit-save" tone="primary" block :aria-busy="saving" :disabled="saving" @click="save">
+          <MobileAction class="tms-primary-action" tone="primary" block :aria-busy="saving" :disabled="saving" @click="save">
             {{ saving ? '正在保存…' : '保存' }}
           </MobileAction>
         </view>
@@ -283,7 +283,7 @@ function restoreDeleteFocus() {
           <MobileAction :id="addControlId" variant="link" :disabled="saving" @click="start()">
             {{ isAddress ? '新增地址' : '新增货物' }}
           </MobileAction>
-          <view v-if="data?.length" class="mobile-group">
+          <view v-if="data?.length" class="mobile-group mobile-stack-item">
             <view v-for="item in visibleItems" :key="item.id" class="mobile-row mobile-row--static saved-item">
               <MobileAction :id="editControlId(item.id)" class="saved-entry" :disabled="saving" :aria-label="`编辑 ${item.title}`" @click="start(item)">
                 <view class="mobile-row__icon"><MobileIcon :name="isAddress ? 'location' : 'box'" size="17px" /></view>
@@ -309,7 +309,7 @@ function restoreDeleteFocus() {
           <MobileListFooter v-if="hasMore" auto-load can-load-more :auto-load-key="autoKey"
             :count="visibleItems.length" :total="data?.length" @more="append" />
           <MobileEmptyState
-            v-if="!data?.length" class="shipper-card" :icon="isAddress ? 'location' : 'box'" :title="`暂无${title}`"
+            v-if="!data?.length" class="shipper-card mobile-stack-item" :icon="isAddress ? 'location' : 'box'" :title="`暂无${title}`"
             description="保存后可在发货时快速选用。"
           />
         </template>
@@ -374,8 +374,6 @@ function restoreDeleteFocus() {
 .saved-delete-error { gap: 4px 12px; }
 /* #endif */
 /* #ifdef APP && VUE3-VAPOR */
-.saved-contact { margin-top: 8px; margin-bottom: 8px; }
-.saved-edit-save { margin-top: 12px; }
 .saved-delete { margin-left: 8px; }
 .saved-delete-error { width: 100%; margin-top: 4px; }
 .saved-delete-error__retry { margin-left: 12px; }
